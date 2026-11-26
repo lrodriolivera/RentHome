@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from renthome.web import agency_finder
-from renthome.web.agency_finder import GooglePlaces, MonthlyBudget
+from renthome.web.agency_finder import GooglePlaces, PeriodBudget
 from renthome.web.area_sources import AreaSources, SourceError
 from renthome.web.models import AppState
 
@@ -75,12 +75,12 @@ def test_no_request_when_the_monthly_budget_is_spent():
 # ---------- contador mensual ----------
 
 def test_monthly_budget_counts_in_the_database(app):
-    budget = MonthlyBudget(app.state.session_factory, "gplaces", limit=2, month=lambda: "2026-11")
+    budget = PeriodBudget(app.state.session_factory, "gplaces", limit=2, period=lambda: "2026-11")
     assert [budget.take(), budget.take(), budget.take()] == [True, True, False]
     with db_session(app) as db:
         assert db.get(AppState, "gplaces:2026-11").value == "2"
     assert budget.used() == 2
-    next_month = MonthlyBudget(app.state.session_factory, "gplaces", limit=2, month=lambda: "2026-12")
+    next_month = PeriodBudget(app.state.session_factory, "gplaces", limit=2, period=lambda: "2026-12")
     assert next_month.take() is True
 
 
