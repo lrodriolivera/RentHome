@@ -60,7 +60,7 @@ class LLM:
         base = os.environ.get("RENTHOME_LLM_URL", "").rstrip("/")
         if not base:
             return None
-        return cls(base_url=base, model=os.environ.get("RENTHOME_LLM_MODEL", "qwen3.8-27b"))
+        return cls(base_url=base, model=os.environ.get("RENTHOME_LLM_MODEL", "qwen4-35b-a3b"))
 
     def _post(self, payload: dict) -> dict:
         request = urllib.request.Request(
