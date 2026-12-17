@@ -269,7 +269,7 @@ def admin_programs(request: Request, user: User = Depends(require_admin), db: Se
 def admin_refresh(request: Request, user: User = Depends(require_admin), db: Session = Depends(get_db)):
     request.app.state.worker.request_opportunities()
     audit(db, request, user.id, "oportunidades_revisar")
-    flash(request, "Revisando la Base de Datos Nacional de Subvenciones y el BOP. Tarda unos minutos; "
+    flash(request, "Revisando la Base de Datos Nacional de Subvenciones y los boletines de provincia. Tarda unos minutos; "
                    "recarga la página para ver lo nuevo.")
     return RedirectResponse("/admin/oportunidades", status_code=303)
 

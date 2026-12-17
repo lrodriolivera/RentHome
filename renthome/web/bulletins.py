@@ -1,0 +1,588 @@
+"""Boletines oficiales de provincia: dónde los ayuntamientos anuncian el alquiler de sus viviendas.
+
+Cada boletín tiene su propia web. Un adaptador sabe dos cosas:
+- `find`: buscar anuncios de vivienda publicados entre dos fechas (lista de `Notice`).
+- `text`: descargar el texto de un anuncio (de la página o de su PDF).
+
+Lo que se hace con ese texto (decidir si es vivienda municipal, sacar renta, plazo y contacto)
+es común y vive en `opportunity_sources.bop_program`.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import html as htmllib
+import io
+import logging
+import re
+import time
+from collections.abc import Iterator
+from dataclasses import dataclass
+from urllib import robotparser
+from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
+
+import requests
+
+log = logging.getLogger("renthome.opportunities")
+TIMEOUT = 30
+PAUSE_SECONDS = 1.0       # entre peticiones al mismo boletín: son webs pequeñas de diputaciones
+MAX_PDF_PAGES = 6
+MADRID = ZoneInfo("Europe/Madrid")
+
+
+@dataclass(frozen=True)
+class Notice:
+    """Un anuncio encontrado en el buscador del boletín."""
+    key: str                       # identificador estable, p. ej. "bop42:12345"
+    url: str                       # página pública del anuncio (la que se enseña al usuario)
+    published: dt.date | None = None
+    title: str = ""                # lo que diga el listado (sirve para descartar sin descargar)
+    document_url: str = ""         # PDF o página con el texto, si ya se sabe desde el listado
+
+
+class Bulletin:
+    """Adaptador de un boletín. Las subclases rellenan `province`, `name` y los dos métodos."""
+    province: str = ""             # código INE de la provincia
+    name: str = ""                 # «BOP de Soria»
+    words: tuple[str, ...] = ("arrendamiento vivienda", "alquiler vivienda municipal", "vivienda municipal")
+
+    def find(self, session: requests.Session, since: dt.date, until: dt.date) -> list[Notice]:
+        raise NotImplementedError
+
+    def text(self, session: requests.Session, notice: Notice) -> str:
+        raise NotImplementedError
+
+    @property
+    def key_prefix(self) -> str:
+        return f"bop{self.province}:"
+
+
+# título de un anuncio que merece descargarse: habla de vivienda y de alquilarla/adjudicarla
+TITLE_HOUSING_RE = re.compile(r"vivi?endas?|inquilin", re.I)
+TITLE_ACTION_RE = re.compile(r"arrend|alquil|alug|inquilin|adjudic|selecci|concurso|subasta|licita", re.I)
+# normas, no ofertas: regulan el alquiler municipal pero no abren plazo para pedir una vivienda
+TITLE_REGULATION_RE = re.compile(r"ordenanza|reglamento|regulamento|aprobaci[oó]n (inicial|definitiva)|"
+                                 r"compra-?venta|enajenaci|subvenci|listado|lista (provisional|definitiva)|"
+                                 r"admitid|excluid|baremad", re.I)
+
+
+def promising(notice: Notice) -> bool:
+    """Sin título (Soria) se descarga siempre; con título, solo si parece una oferta de vivienda."""
+    title = notice.title
+    return not title or bool(TITLE_HOUSING_RE.search(title) and TITLE_ACTION_RE.search(title)
+                             and not TITLE_REGULATION_RE.search(title))
+
+
+SPANISH_MONTHS = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+                  "septiembre", "octubre", "noviembre", "diciembre")
+
+
+def spanish_date(text: str) -> dt.date | None:
+    """«16 de diciembre de 2026» → fecha."""
+    match = re.search(r"(\d{1,2}) de (\w+) de (\d{4})", text)
+    if not match or match.group(2).lower() not in SPANISH_MONTHS:
+        return None
+    return dt.date(int(match.group(3)), SPANISH_MONTHS.index(match.group(2).lower()) + 1, int(match.group(1)))
+
+
+def dated(text: str, published: dt.date | None) -> str:
+    """Antepone la fecha de publicación en el formato que entiende el resumen («7 de diciembre de 2026»)."""
+    if published is None:
+        return text
+    return f"Publicado el {published.day} de {SPANISH_MONTHS[published.month - 1]} de {published.year}\n{text}"
+
+
+def pause(seconds: float = PAUSE_SECONDS) -> None:
+    time.sleep(seconds)
+
+
+def pdf_text(data: bytes) -> str:
+    from pypdf import PdfReader  # import tardío: solo lo usan los boletines
+    reader = PdfReader(io.BytesIO(data))
+    return "\n".join(page.extract_text() or "" for page in reader.pages[:MAX_PDF_PAGES])
+
+
+def html_text(html: str) -> str:
+    """Texto plano de una página, una línea por bloque (los encabezados en mayúsculas se conservan)."""
+    from bs4 import BeautifulSoup  # ya es dependencia del rastreador
+    soup = BeautifulSoup(html, "html.parser")
+    # no se quita <form>: muchas webs de administraciones envuelven la página entera en uno
+    for tag in soup(["script", "style", "nav", "header", "footer"]):
+        tag.decompose()
+    lines = (" ".join(line.split()) for line in soup.get_text("\n").splitlines())
+    return "\n".join(line for line in lines if line)
+
+
+class RobotsDisallowed(Exception):
+    """El robots.txt del boletín no permite leer esa dirección: no se descarga."""
+
+
+_robots: dict[str, robotparser.RobotFileParser | None] = {}
+
+
+def allowed(session: requests.Session, url: str) -> bool:
+    """Respeta el robots.txt de cada boletín (se lee una vez por sitio y proceso)."""
+    parts = urlsplit(url)
+    site = f"{parts.scheme}://{parts.netloc}"
+    if site not in _robots:
+        rules = None
+        try:
+            response = session.get(site + "/robots.txt", timeout=TIMEOUT, allow_redirects=False)
+            if response.status_code == 200 and "text/plain" in response.headers.get("Content-Type", ""):
+                rules = robotparser.RobotFileParser()
+                rules.parse(response.text.splitlines())
+        except requests.RequestException:
+            rules = None     # sin robots.txt legible: no hay reglas que respetar
+        _robots[site] = rules
+    rules = _robots[site]
+    agent = str(session.headers.get("User-Agent", "*"))
+    return rules is None or rules.can_fetch(agent, url)
+
+
+def get(session: requests.Session, url: str, **kw) -> requests.Response:
+    if not allowed(session, url):
+        raise RobotsDisallowed(url)
+    response = session.get(url, timeout=TIMEOUT, **kw)
+    response.raise_for_status()
+    return response
+
+
+def post(session: requests.Session, url: str, **kw) -> requests.Response:
+    if not allowed(session, url):
+        raise RobotsDisallowed(url)
+    response = session.post(url, timeout=TIMEOUT, **kw)
+    response.raise_for_status()
+    return response
+
+
+def unique(notices: list[Notice]) -> list[Notice]:
+    seen: set[str] = set()
+    out = []
+    for notice in notices:
+        if notice.key not in seen:
+            seen.add(notice.key)
+            out.append(notice)
+    return out
+
+
+# ---------- Soria ----------
+
+class Soria(Bulletin):
+    province, name = "42", "BOP de Soria"
+    base = "https://bop.dipsoria.es"
+    search_url = base + "/index.php/mod.boloficial/mem.buscadorbop/relmenu.149"
+    detail_re = re.compile(r'href="(/index\.php/mod\.boloficial/mem\.detalle/id\.(\d+)[^"]*)"')
+    pdf_re = re.compile(r'href="(https?://bop\.dipsoria\.es/index\.php/mod\.documentos/mem\.descargar/'
+                        r'fichero\.documentos_(\d+)_[^"]+)"')
+
+    def find(self, session, since, until):
+        notices = []
+        for word in self.words:
+            response = post(session, self.search_url, data={
+                "fecha_desde": since.strftime("%d/%m/%Y"), "fecha_hasta": until.strftime("%d/%m/%Y"), "palabra": word})
+            notices += [Notice(key=f"{self.key_prefix}id{ident}", url=self.base + path)
+                        for path, ident in self.detail_re.findall(response.text)]
+            pause()
+        return unique(notices)
+
+    def text(self, session, notice):
+        page = get(session, notice.url)
+        pdf = self.pdf_re.search(page.text)
+        if not pdf:
+            return ""
+        pause()
+        return pdf_text(get(session, pdf.group(1).replace("http://", "https://")).content)
+
+
+# ---------- Ourense ----------
+
+class Ourense(Bulletin):
+    """API JSON del portal del BOP. Busca en el texto completo, en gallego y castellano.
+
+    Algunas páginas de resultados dan error 500 (un anuncio dañado rompe la página entera):
+    se piden de 10 en 10 y, si una falla, se repasa de uno en uno saltando el anuncio roto.
+    """
+    province, name = "32", "BOP de Ourense"
+    api = "https://bop.depourense.es/portalapi/api"
+    words = ("aluguer vivenda", "arrendamento vivenda", "vivenda municipal",
+             "arrendamiento vivienda", "alquiler vivienda", "vivienda municipal")
+    page_size = 10
+    max_pages = 10      # por palabra: 100 anuncios de sobra para unas semanas
+
+    def _page(self, session, body: dict, page: int, size: int) -> dict:
+        url = f"{self.api}/edicto/busquedaDocumentos?page={page}&size={size}"
+        return post(session, url, json=body).json()
+
+    def _results(self, session, body: dict) -> list[dict]:
+        items: list[dict] = []
+        for page in range(self.max_pages):
+            try:
+                data = self._page(session, body, page, self.page_size)
+            except requests.HTTPError:
+                for i in range(self.page_size):    # página rota: uno a uno
+                    pause()
+                    try:
+                        items += self._page(session, body, page * self.page_size + i, 1).get("content", [])
+                    except requests.HTTPError:
+                        log.info("%s: anuncio %d ilegible, se salta", self.name, page * self.page_size + i)
+                pause()
+                continue
+            items += data.get("content", [])
+            pause()
+            if data.get("last", True) or page + 1 >= data.get("totalPages", 0):
+                break
+        return items
+
+    def find(self, session, since, until):
+        notices = []
+        for word in self.words:
+            body = {"tipo": "EDICTO", "fechapublicacionIni": since.strftime("%Y%m%d"),
+                    "fechapublicacionFin": until.strftime("%Y%m%d"), "texto": word}
+            for item in self._results(session, body):
+                ident = item.get("idEdicto")
+                if not ident:
+                    continue
+                try:
+                    published = dt.datetime.strptime(str(item.get("fecha", "")), "%Y%m%d").date()
+                except ValueError:
+                    published = None
+                notices.append(Notice(key=f"{self.key_prefix}{ident}", published=published,
+                                      url=f"{self.api}/edicto/descargar/html/{ident}/es",
+                                      title=str(item.get("edicto") or "")[:300]))
+        return unique(notices)
+
+    def text(self, session, notice):
+        try:
+            return html_text(get(session, notice.url).text)
+        except requests.HTTPError:          # algunos solo están en gallego
+            pause()
+            return html_text(get(session, notice.url.removesuffix("/es") + "/gl").text)
+        finally:
+            pause()
+
+
+# ---------- Guadalajara ----------
+
+class Guadalajara(Bulletin):
+    """Joomla/K2: búsqueda por GET con fechas; el anuncio trae el texto completo en HTML."""
+    province, name = "19", "BOP de Guadalajara"
+    base = "https://boletin.dguadalajara.es"
+    result_re = re.compile(r'<dt class="result-title">.*?<a href="(/boletin/index\.php/buscar-k2-menu/\d+-[\w-]+/(\d+)-[^"]*)">'
+                           r'\s*(.*?)\s*</a>.*?<span class="small">(?:\s*<!--.*?-->)?\s*(.*?)\s*</span>', re.S)
+    date_re = re.compile(r'class="itemDateCreated">\s*\w+, (\d{1,2}) (\w+) (\d{4})')
+    page_size, max_pages = 20, 5
+
+    def find(self, session, since, until):
+        notices = []
+        for word in self.words:
+            for page in range(self.max_pages):
+                html = get(session, self.base + "/boletin/index.php", params={
+                    "option": "com_k2ajaxsearch", "module_id": "159", "searchword": word, "searchphrase": "all",
+                    "fromdate": since.isoformat(), "todate": until.isoformat(), "start": page * self.page_size}).text
+                found = self.result_re.findall(html)
+                notices += [Notice(key=f"{self.key_prefix}k2-{ident}", url=self.base + path,
+                                   title=f"{' '.join(title.split())} ({' '.join(body.split())})"[:300])
+                            for path, ident, title, body in found]
+                pause()
+                if len(found) < self.page_size:
+                    break
+        return unique(notices)
+
+    def text(self, session, notice):
+        html = get(session, notice.url).text
+        pause()
+        match = self.date_re.search(html)
+        published = None
+        if match and match.group(2).lower() in SPANISH_MONTHS:
+            published = dt.date(int(match.group(3)), SPANISH_MONTHS.index(match.group(2).lower()) + 1, int(match.group(1)))
+        # solo el cuerpo del anuncio: el pie de la página trae el teléfono de la Diputación
+        start = html.find('class="itemFullText"')
+        end = html.find("K2AfterDisplayContent", start)
+        body = html[start:end if end > start else None] if start >= 0 else html
+        return dated(html_text(body), published)
+
+
+# ---------- Zaragoza ----------
+
+class Zaragoza(Bulletin):
+    """Struts: GET para la cookie de sesión y POST con fechas; búsqueda en el sumario (título)."""
+    province, name = "50", "BOP de Zaragoza"
+    base = "https://bop.dpz.es/BOPZ/"
+    words = ("vivienda",)    # en el título: cubre «viviendas»; luego se filtra por título
+    row_re = re.compile(r"edita\('(\d+)','[^']*','[^']*'\)\"\s*>\s*<span[^>]*><b>N\S*\. Reg:&nbsp;</b></span>\s*([\d/]+)"
+                        r".*?Sumario</b></span><span[^>]*>(.*?)</span>.*?Publicador:&nbsp;</b></span>\s*(.*?)\s*</div>"
+                        r".*?Fecha Pub:&nbsp;</b></span>\s*(\d\d/\d\d/\d{4}).*?ruta=Boletines\\\d{4}\\(\d+)\\", re.S)
+    max_pages = 5
+
+    def find(self, session, since, until):
+        get(session, self.base + "portalBuscarEdictos.do")     # cookie JSESSIONID
+        pause()
+        notices = []
+        for word in self.words:
+            for page in range(self.max_pages):
+                response = post(session, self.base + "portalBuscarEdictos.do", data={
+                    "titulo": word, "contenido": "", "fechaPubInf": since.strftime("%d/%m/%Y"),
+                    "fechaPubSup": until.strftime("%d/%m/%Y"), "esPortalSN": "S", "primeraVez": "N",
+                    "ficheroDoc": "N", "numPag": str(page) if page else "", "seccion": "", "tematica": ""})
+                response.encoding = "latin-1"
+                rows = self.row_re.findall(response.text)
+                for ident, register, summary, publisher, published, number in rows:
+                    notices.append(Notice(
+                        key=f"{self.key_prefix}{register.replace('/', '-')}",
+                        url=f"{self.base}obtenerContenidoEdicto.do?idEdicto={ident}&numBop={number}&fechaPub=x",
+                        published=dt.datetime.strptime(published, "%d/%m/%Y").date(),
+                        title=f"{' '.join(summary.split())} ({' '.join(publisher.split())})"[:300]))
+                pause()
+                if f"setPagina({page + 1})" not in response.text:
+                    break
+        return unique(notices)
+
+    def text(self, session, notice):
+        response = get(session, notice.url)
+        pause()
+        response.encoding = response.encoding if response.encoding and "8859" not in response.encoding else "latin-1"
+        return dated(html_text(response.text), notice.published)
+
+
+# ---------- Teruel ----------
+
+class Teruel(Bulletin):
+    """IBM Domino XPages: el formulario necesita el `$$viewid` de la página y se envía en multipart.
+
+    El listado trae 10 anuncios por página y pasar de página exige otra petición XPages; en vez de
+    eso, si un tramo de fechas da más de 10 resultados se parte por la mitad hasta que quepan.
+    Los identificadores del formulario (`_id53`, `_id139`) se leen del HTML cada vez.
+    """
+    province, name = "44", "BOP de Teruel"
+    base = "https://236ws.dpteruel.es/DPT/bopt.nsf/"
+    words = ("arrendamiento vivienda", "alquiler vivienda")   # el espacio ya es «y»; AND no funciona
+    per_page = 10
+    viewid_re = re.compile(r'name="\$\$viewid"[^>]*value="([^"]+)"')
+    field_re = re.compile(r'name="(Busquedas:[\w:]+):SearchContenido1"')
+    submit_re = re.compile(r'attachEvent\("([^"]+)",\s*"[^"]*:button2"')
+    total_re = re.compile(r"Se han encontrado (\d+) anuncio")
+    row_re = re.compile(r'<a href="0/([0-9A-F]{32})"[^>]*class="link_anuncio">(.*?)</a>.*?'
+                        r'<span class="campo_seccion">[^<]*</span>\s*<span class="campo_seccion">([^<]*)</span>.*?'
+                        r'Anuncio #(\d{4}-\d+) \((\d{2})/(\w+)/(\d{4})\)', re.S)
+
+    def _search(self, session, word: str, since: dt.date, until: dt.date) -> tuple[int, list[Notice]]:
+        form = get(session, self.base + "busquedas.xsp").text
+        pause()
+        viewid, prefix, submit = (self.viewid_re.search(form), self.field_re.search(form), self.submit_re.search(form))
+        if not (viewid and prefix and submit):
+            raise ValueError("el formulario de búsqueda ha cambiado")
+        p = prefix.group(1)
+        fields = {f"{p}:Seccion1": "", f"{p}:Emisor1": "", f"{p}:SearchContenido1": word,
+                  f"{p}:inputfechadesde": since.strftime("%d/%m/%Y"), f"{p}:inputText2": until.strftime("%d/%m/%Y"),
+                  "$$viewid": viewid.group(1), "$$xspsubmitid": submit.group(1), "$$xspexecid": "",
+                  "$$xspsubmitvalue": "", "$$xspsubmitscroll": "0|0", p.rsplit(":", 1)[0]: p.rsplit(":", 1)[0]}
+        html = post(session, self.base + "busquedas.xsp", files={k: (None, v) for k, v in fields.items()}).text
+        pause()
+        total = self.total_re.search(html)
+        notices = []
+        for unid, title, emitter, number, day, month, year in self.row_re.findall(html):
+            month_number = SPANISH_MONTHS.index(month.lower()) + 1 if month.lower() in SPANISH_MONTHS else None
+            notices.append(Notice(
+                key=f"{self.key_prefix}{number}", url=f"{self.base}0/{unid}",
+                published=dt.date(int(year), month_number, int(day)) if month_number else None,
+                title=f"{html_text(title)} ({html_text(emitter)})"[:300]))
+        return (int(total.group(1)) if total else len(notices)), notices
+
+    def _window(self, session, word: str, since: dt.date, until: dt.date, depth: int = 0) -> list[Notice]:
+        total, notices = self._search(session, word, since, until)
+        if total <= self.per_page or since >= until or depth > 8:
+            return notices
+        middle = since + (until - since) // 2
+        return (self._window(session, word, since, middle, depth + 1)
+                + self._window(session, word, middle + dt.timedelta(days=1), until, depth + 1))
+
+    def find(self, session, since, until):
+        notices = []
+        for word in self.words:
+            notices += self._window(session, word, since, until)
+        return unique(notices)
+
+    def text(self, session, notice):
+        from bs4 import BeautifulSoup
+        soup = BeautifulSoup(get(session, notice.url).text, "html.parser")
+        pause()
+
+        def part(suffix: str) -> str:
+            node = soup.find(id=re.compile(re.escape(suffix) + "$"))
+            return " ".join(node.get_text(" ").split()) if node else ""
+
+        emitter = part(":iTsubseccion").replace("Ayto. de ", "Ayuntamiento de ")
+        body = soup.find(id=re.compile(":contenido_rtf1$"))
+        return dated("\n".join([emitter.upper(), part(":descripcion_a1"),
+                                 html_text(str(body)) if body else ""]), notice.published)
+
+
+# ---------- Ávila ----------
+
+class Avila(Bulletin):
+    """POST con palabra y fechas (busca en el sumario); cada resultado enlaza directamente al PDF.
+    Su robots.txt pide 10 s entre peticiones y veta PDF concretos (lo comprueba `get`)."""
+    province, name = "05", "BOP de Ávila"
+    search_url = "https://www.diputacionavila.es/ask/boletin-oficial"
+    words = ("vivienda", "viviendas")
+    delay = 10.0
+    max_pages = 5
+    row_re = re.compile(r'<a href="(https://www\.diputacionavila\.es/bops/\d{4}/(\d{2})-(\d{2})-(\d{4})/'
+                        r'\d{2}-\d{2}-\d{4}_(\d+)\.pdf)">([^<]+)</a><br/?>\s*<span>\(Publica: ([^)]+)\)')
+
+    def find(self, session, since, until):
+        notices = []
+        for word in self.words:
+            for page in range(self.max_pages):
+                data = {"fnc": "buscar", "bsc": word, "opc[0]": since.strftime("%d/%m/%Y"),
+                        "opc[1]": until.strftime("%d/%m/%Y")}
+                if page:
+                    data["pos"] = str(page * 10)
+                html = post(session, self.search_url, data=data).text
+                pause(self.delay)
+                rows = self.row_re.findall(html)
+                notices += [Notice(key=f"{self.key_prefix}{year}-{number}", url=url,
+                                   published=dt.date(int(year), int(month), int(day)),
+                                   title=htmllib.unescape(f"{' '.join(title.split())} ({' '.join(publisher.split())})")[:300])
+                            for url, day, month, year, number, title, publisher in rows]
+                if f"data-pos={(page + 1) * 10}" not in html.replace('"', ""):
+                    break
+        return unique(notices)
+
+    def text(self, session, notice):
+        data = get(session, notice.url).content
+        pause(self.delay)
+        return dated(pdf_text(data), notice.published)
+
+
+# ---------- Salamanca ----------
+
+class Salamanca(Bulletin):
+    """API JSON pública de la sede electrónica; el texto está en el PDF de cada anuncio."""
+    province, name = "37", "BOP de Salamanca"
+    api = "https://sede.diputaciondesalamanca.gob.es/api/sede/v1/sede/publico/bop/anuncios"
+    words = ("vivienda", "viviendas")
+    page_size, max_pages = 50, 4
+
+    def find(self, session, since, until):
+        notices = []
+        for word in self.words:
+            for page in range(self.max_pages):
+                data = get(session, self.api, params={"texto": word, "desde": since.strftime("%Y%m%d"),
+                                                      "hasta": until.strftime("%Y%m%d"), "pagina": page,
+                                                      "tamano": self.page_size}).json()
+                pause()
+                for item in data.get("anuncios", []):
+                    cve, pdf = item.get("cve"), item.get("urlPdf")
+                    if not (cve and pdf):
+                        continue
+                    labels = item.get("etiquetas") or []
+                    try:
+                        published = dt.date.fromisoformat(str(item.get("fecha", ""))[:10])
+                    except ValueError:
+                        published = None
+                    notices.append(Notice(key=f"{self.key_prefix}{cve}", url=pdf, published=published,
+                                          title=f"{item.get('descripcion', '')} ({labels[-1] if labels else ''})"[:300]))
+                if (page + 1) * self.page_size >= int(data.get("total", 0)):
+                    break
+        return unique(notices)
+
+    def text(self, session, notice):
+        data = get(session, notice.url).content
+        pause()
+        return dated(pdf_text(data), notice.published)
+
+
+# ---------- Zamora ----------
+
+class Zamora(Bulletin):
+    """Sin buscador (su robots.txt lo veta): se recorren los índices de los boletines recientes.
+    Cada índice lista organismo, extracto, referencia y PDF de cada anuncio."""
+    province, name = "49", "BOP de Zamora"
+    base = "https://www.diputaciondezamora.es"
+    listing = base + "/opencms/servicios/BOP/bop-total/index.html?reloaded&sort=date_desc&page={page}"
+    index_re = re.compile(r'href="(/opencms/servicios/BOP/indice-bop/[0-9a-f-]+/)"')
+    date_re = re.compile(r'class="info date"><div>([^<]+)</div>')
+    block_re = re.compile(r'<div id="anuncio".*?Organismo: ([^<]*)</span>.*?<div class="text">(.*?)</div>.*?'
+                          r'href="(/opencms/export/sites/dipu-zamora/servicios/BOP/\.Archivos/documentos/BOP/'
+                          r'anuncios/\d{4}/\d+/(\d+)\.pdf)"', re.S)
+    max_listing_pages, max_indices = 5, 90
+
+    def _indices(self, session) -> Iterator[str]:
+        seen: list[str] = []
+        for page in range(1, self.max_listing_pages + 1):
+            html = get(session, self.listing.format(page=page)).text
+            pause()
+            found = [u for u in self.index_re.findall(html) if u not in seen]
+            if not found:
+                break
+            seen += found
+            yield from found
+
+    def find(self, session, since, until):
+        notices = []
+        for count, path in enumerate(self._indices(session)):
+            if count >= self.max_indices:
+                break
+            html = get(session, self.base + path).text
+            pause()
+            date = self.date_re.search(html)
+            published = spanish_date(date.group(1)) if date else None
+            if published and published > until:
+                continue
+            if published and published < since:
+                break               # el listado va del más reciente al más antiguo
+            for organism, summary, pdf, reference in self.block_re.findall(html):
+                notices.append(Notice(key=f"{self.key_prefix}{reference}", url=self.base + pdf, published=published,
+                                      title=f"{html_text(summary)} ({' '.join(organism.split())})"[:300]))
+        return unique(notices)
+
+    def text(self, session, notice):
+        data = get(session, notice.url).content
+        pause()
+        organism = notice.title.rsplit("(", 1)[-1].rstrip(")")
+        return dated(f"{organism.upper()}\n{pdf_text(data)}", notice.published)
+
+
+# ---------- Cáceres ----------
+
+class Caceres(Bulletin):
+    """API REST pública: búsqueda en el texto completo (palabras en OR) con fechas MM/DD/AAAA;
+    el texto del anuncio viene en HTML."""
+    province, name = "10", "BOP de Cáceres"
+    api = "https://bop.dip-caceres.es/bop/services/anuncios/"
+    public = "https://bop.dip-caceres.es/bop/anuncio.html?csv={csv}"
+    words = ("vivienda",)       # en OR: una sola palabra y se filtra por título
+    limit = 500
+
+    def find(self, session, since, until):
+        notices = []
+        for word in self.words:
+            data = get(session, self.api + "busquedaAvanzada", params={
+                "texto": word, "desde": since.strftime("%m/%d/%Y"), "hasta": until.strftime("%m/%d/%Y"),
+                "start": 0, "limit": self.limit}).json()
+            pause()
+            for item in data.get("data", []):
+                csv = item.get("csv")
+                if not csv:
+                    continue
+                stamp = item.get("fechaPublicacion")
+                published = (dt.datetime.fromtimestamp(stamp / 1000, MADRID).date()   # medianoche en España
+                             if isinstance(stamp, int) else None)
+                notices.append(Notice(key=f"{self.key_prefix}{csv}", url=self.public.format(csv=csv),
+                                      published=published, document_url=f"{self.api}contenidoHtmlIdAnuncio?csv={csv}",
+                                      title=f"{item.get('tituloAnuncio', '')} ({item.get('nombreEntidad', '')})"[:300]))
+        return unique(notices)
+
+    def text(self, session, notice):
+        data = get(session, notice.document_url).json()
+        pause()
+        item = data.get("data", data) if isinstance(data, dict) else {}
+        if isinstance(item, list):
+            item = item[0] if item else {}
+        entity = str(item.get("nombreEntidad") or notice.title.rsplit("(", 1)[-1].rstrip(")"))
+        return dated(f"{entity.upper()}\n{html_text(str(item.get('contenidoHtml') or ''))}", notice.published)
+
+
+BULLETINS: tuple[Bulletin, ...] = (Soria(), Ourense(), Guadalajara(), Zaragoza(), Teruel(), Avila(), Salamanca(),
+                                   Zamora(), Caceres())

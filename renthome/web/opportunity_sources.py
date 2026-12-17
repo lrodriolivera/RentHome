@@ -2,8 +2,8 @@
 
 - Base de Datos Nacional de Subvenciones (BDNS, infosubvenciones.es): convocatorias para
   personas físicas sobre vivienda, despoblación y nuevos pobladores, de cualquier administración.
-- Boletín Oficial de la Provincia de Soria: licitaciones de alquiler de vivienda municipal (el
-  canal donde de verdad se ofrecen las casas de los pueblos). El texto sale del PDF de cada anuncio.
+- Boletines oficiales de provincia (ver `bulletins.py`): licitaciones de alquiler de vivienda
+  municipal, el canal donde de verdad se ofrecen las casas de los pueblos.
 
 Todo lo que se detecta así se publica marcado como «detectado automáticamente»: el texto se
 resume con reglas y hay que confirmarlo en la fuente.
@@ -11,7 +11,6 @@ resume con reglas y hay que confirmarlo en la fuente.
 from __future__ import annotations
 
 import datetime as dt
-import io
 import logging
 import re
 import time
@@ -23,8 +22,9 @@ from sqlalchemy.orm import Session
 
 from ..parse import norm
 from . import territory
+from .bulletins import BULLETINS, Bulletin, Notice, pdf_text, promising  # noqa: F401  (pdf_text: compatibilidad)
 from .contact import EMAIL_RE, PHONE_RE, normalize_phone
-from .models import Program, utcnow
+from .models import AppState, Program, utcnow
 
 log = logging.getLogger("renthome.opportunities")
 USER_AGENT = "RentHome/2.0 (buscador privado de vivienda; revisión semanal de convocatorias públicas)"
@@ -32,7 +32,7 @@ TIMEOUT = 30
 PAUSE_SECONDS = 0.3          # la BDNS admite 10 peticiones por segundo; vamos muy por debajo
 LOOKBACK_DAYS = 21
 FIRST_LOOKBACK_DAYS = 180
-MAX_BOP_NOTICES = 60
+MAX_BOP_NOTICES = 60         # anuncios descargados por boletín y semana
 RECENT_NOTICE_DAYS = 20      # anuncio sin plazo claro: se da por abierto si es de hace menos de esto
 
 BDNS_API = "https://www.infosubvenciones.es/bdnstrans/api"
@@ -65,11 +65,11 @@ NUTS2_REGION = {
     "ES62": "murcia", "ES63": "ceuta", "ES64": "melilla", "ES70": "canarias",
 }
 
-BOP_SORIA_SEARCH = "https://bop.dipsoria.es/index.php/mod.boloficial/mem.buscadorbop/relmenu.149"
-BOP_SORIA_BASE = "https://bop.dipsoria.es"
-BOP_SORIA_WORDS = ("arrendamiento vivienda", "alquiler vivienda municipal", "vivienda municipal")
 MONTHS = {m: i for i, m in enumerate(("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
                                       "septiembre", "octubre", "noviembre", "diciembre"), start=1)}
+MONTHS |= {m: i for i, m in enumerate(("xaneiro", "febreiro", "marzo", "abril", "maio", "xuño", "xullo", "agosto",
+                                       "setembro", "outubro", "novembro", "decembro"), start=1)}
+DATE_RE = re.compile(r"(\d{1,2}) de (" + "|".join(MONTHS) + r") de (\d{4})", re.I)
 
 
 @dataclass
@@ -238,16 +238,11 @@ def refresh_bdns(db: Session, session: requests.Session, today: dt.date, lookbac
     return result
 
 
-# ---------- BOP de Soria ----------
-
-def pdf_text(data: bytes) -> str:
-    from pypdf import PdfReader  # import tardío: solo lo usa esta fuente
-    reader = PdfReader(io.BytesIO(data))
-    return "\n".join(page.extract_text() or "" for page in reader.pages[:6])
-
+# ---------- boletines de provincia ----------
 
 def _spanish_date(text: str) -> dt.date | None:
-    match = re.search(r"(\d{1,2}) de (" + "|".join(MONTHS) + r") de (\d{4})", text, re.I)
+    """Primera fecha «5 de diciembre de 2026» (o en gallego, «5 de decembro de 2026») del texto."""
+    match = DATE_RE.search(text)
     if not match:
         return None
     try:
@@ -265,6 +260,13 @@ def add_business_days(start: dt.date, days: int) -> dt.date:
     return current
 
 
+def _exact_town(name: str, province: str) -> territory.Municipality | None:
+    """Municipio de la provincia con ese nombre exacto: «AYUNTAMIENTO DE PORTO» no es ambiguo
+    aunque «porto» suelto sí lo sea para el detector."""
+    wanted = norm(name)
+    return next((m for m in territory.municipalities().values() if m.province == province and norm(m.name) == wanted), None)
+
+
 def _bop_town(text: str, province: str) -> territory.Municipality | None:
     """El municipio es la línea en mayúsculas que encabeza el anuncio (tras la cabecera del boletín)."""
     for line in text.splitlines()[:15]:
@@ -272,60 +274,93 @@ def _bop_town(text: str, province: str) -> territory.Municipality | None:
         letters = re.sub(r"[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]", "", line)
         if len(letters) < 3 or not line.isupper() or line.startswith("BOP") or "BOLET" in line:
             continue
-        town = territory.detect([line], {province})
+        issuer = re.match(r"(?:AYUNTAMIENTO|CONCELLO|AJUNTAMENT) D[EO]L?\s+(.+)$", line)
+        town = _exact_town(issuer.group(1), province) if issuer else None
+        town = town or territory.detect([line], {province})
         if town is not None:
             return town
     # sin cabecera reconocible: se busca en el cuerpo, quitando las menciones al propio boletín
-    body = re.sub(r"(Bolet[ií]n Oficial de la )?Provincia de \w+|Diputaci[oó]n Provincial de \w+", " ", text[:2000])
+    body = re.sub(r"(Bolet[ií]n Oficial de la )?Provincia de \w+|Diputaci[oó]n Provincial de \w+|"
+                  r"Deputaci[oó]n Provincial de \w+|Principado de Asturias", " ", text[:2000])
     return territory.detect([body], {province})
 
 
+# castellano y gallego: «arrendamiento de vivienda», «aluguer de vivenda», «vivienda municipal»…
+HOUSING_RE = re.compile(r"(arrendamiento|alquiler|arrendar|arrendamento|aluguer|alugamento) de (una |la |las |dos |tres |"
+                        r"unha |a |as )?vivi?endas?|vivi?endas? (de titularidad |de propiedade? )?municipal|"
+                        r"vivi?endas? (de promocion publica |sociales? |protexidas? |protegidas? )?en regimen de "
+                        r"(arrendamiento|alquiler|arrendamento|aluguer)")
+OTHER_BODY_RE = re.compile(r"diputacion|deputacion|administracion del estado|ministerio|junta de|xunta de|"
+                           r"comunidad autonoma|confederacion|consejeria|conselleria")
+UNTIL_RE = re.compile(r"(?:hasta|ata) (?:las [\d:.h ]+ del |el (?:día )?|o (?:día )?)?(\d{1,2} de \w+ de \d{4})", re.I)
+TERM_RE = re.compile(r"(?:plazo|prazo) de (\w+|\d+) d[ií]as (h[aá]biles|naturais|naturales)", re.I)
+TERM_WORDS = {"cinco": 5, "siete": 7, "sete": 7, "diez": 10, "dez": 10, "quince": 15, "veinte": 20, "vinte": 20,
+              "treinta": 30, "trinta": 30}
+# anuncios normativos (ordenanzas, reglamentos) frente a convocatorias para pedir una vivienda
+REGULATION_RE = re.compile(r"\b(ordenanza|reglamento|regulamento|aprobacion (inicial|definitiva)|exposicion publica)\b")
+CALL_RE = re.compile(r"\b(licitacion|seleccion|convocatoria|adjudicacion|solicitudes|proposiciones|ofertas|"
+                     r"solicitudes|propostas|presentar)\b")
+RENT_RE = re.compile(r"(\d[\d.]*(?:,\d+)?)\s*(?:€|euros)\s*(?:\(?\s*(?:IVA [^)]*)?\)?\s*)?"
+                     r"(anuales|anuais|al año|ao ano|mensuales|mensuais|al mes|ao mes|/mes)", re.I)
+
+
+def _deadline(flat: str, published: dt.date | None) -> tuple[dt.date | None, bool]:
+    """(fecha límite, aproximada). Una fecha explícita manda; si no, «plazo de N días» desde la publicación."""
+    until = UNTIL_RE.search(flat)
+    if until:
+        return _spanish_date(until.group(1)), False
+    term = TERM_RE.search(flat)
+    if not (term and published):
+        return None, False
+    amount = int(term.group(1)) if term.group(1).isdigit() else TERM_WORDS.get(term.group(1).lower())
+    if not amount:
+        return None, False
+    if term.group(2).lower().startswith("h"):
+        return add_business_days(published, amount), True
+    return published + dt.timedelta(days=amount), True
+
+
+def _monthly_rent(flat: str) -> int | None:
+    money = RENT_RE.search(flat)
+    if not money:
+        return None
+    amount = float(money.group(1).replace(".", "").replace(",", "."))
+    yearly = money.group(2).lower().startswith(("anua", "al a", "ao a"))
+    return round(amount / 12 if yearly else amount)
+
+
 def bop_program(text: str, url: str, published: dt.date | None, today: dt.date,
-                province: str = "42") -> dict | None:
-    """Resume un anuncio de alquiler de vivienda municipal. None si no es de vivienda."""
+                province: str = "42", source: str = "") -> dict | None:
+    """Resume un anuncio de alquiler de vivienda municipal. None si no es de vivienda o no es de un ayuntamiento."""
     flat = " ".join(text.split())
     low = norm(flat)
-    if not re.search(r"(arrendamiento|alquiler|arrendar) de (una |la |las |dos |tres )?viviendas?|"
-                     r"viviendas? (de titularidad |de propiedad )?municipal", low):
+    if not HOUSING_RE.search(low):
         return None
-    head = norm(" ".join(text.splitlines()[:12]))
-    if re.search(r"diputacion|administracion del estado|ministerio|junta de|comunidad autonoma|confederacion", head):
+    # solo las líneas de cabecera (en mayúsculas) dicen quién publica; el texto corrido puede citar
+    # a la Consejería sin que el anuncio deje de ser del ayuntamiento. Se quitan las webs del boletín.
+    head = " ".join(line for line in text.splitlines()[:12] if line.strip().isupper())
+    head = re.sub(r"\S+\.(es|com|org|gal|cat|eu)\b\S*", " ", head)  # p. ej. www.diputaciondezamora.es
+    if OTHER_BODY_RE.search(norm(head)):
         return None   # solo anuncios de ayuntamientos
-    if re.search(r"\b(enajenacion|venta de (la )?vivienda|subasta)\b", low) and "arrend" not in low:
+    if re.search(r"\b(enajenacion|venta de (la )?vivienda|subasta|alleamento)\b", low) and "arrend" not in low:
         return None
-    header = flat[:600]
+    if REGULATION_RE.search(low[:400]) and not CALL_RE.search(low):
+        return None   # aprobar una ordenanza o reglamento no ofrece ninguna vivienda
+    province_name = territory.PROVINCES[province][1]
     town = _bop_town(text, province)
-    published = published or _spanish_date(header)
-    deadline, approx = None, False
-    hasta = re.search(r"hasta (?:las [\d:.h ]+ del |el (?:día )?)?(\d{1,2} de \w+ de \d{4})", flat, re.I)
-    if hasta:
-        deadline = _spanish_date(hasta.group(1))
-    else:
-        term = re.search(r"plazo de (\w+|\d+) d[ií]as (h[aá]biles|naturales)", flat, re.I)
-        words = {"diez": 10, "quince": 15, "veinte": 20, "treinta": 30, "cinco": 5, "siete": 7}
-        if term and published:
-            amount = int(term.group(1)) if term.group(1).isdigit() else words.get(term.group(1).lower())
-            if amount:
-                approx = True
-                deadline = (add_business_days(published, amount) if term.group(2).lower().startswith("h")
-                            else published + dt.timedelta(days=amount))
-    rent = None
-    money = re.search(r"(\d[\d.]*(?:,\d+)?)\s*(?:€|euros)\s*(?:\(?\s*(?:IVA [^)]*)?\)?\s*)?(anuales|al año|mensuales|al mes|/mes)",
-                      flat, re.I)
-    if money:
-        amount = float(money.group(1).replace(".", "").replace(",", "."))
-        monthly = amount / 12 if money.group(2).lower().startswith(("anual", "al a")) else amount
-        rent = round(monthly)
+    published = published or _spanish_date(flat[:600])
+    deadline, approx = _deadline(flat, published)
+    rent = _monthly_rent(flat)
     emails = [e for e in EMAIL_RE.findall(flat) if "bop" not in e.lower()]
     phone = next((p for p in (normalize_phone("".join(m.groups())) for m in PHONE_RE.finditer(flat)) if p), "")
     newcomer = "unknown"
     if re.search(r"empadronad[oa]s?[^.]{0,80}(antig[uü]edad|desde hace|con anterioridad|al menos|m[ií]nimo de)", flat, re.I):
         newcomer = "no"
-    elif re.search(r"(otra comunidad|procedentes? de fuera|nuevos? pobladores|no empadronad)", flat, re.I):
+    elif re.search(r"(otra comunidad|procedentes? de fuera|nuevos? pobladores|novos? poboadores|no empadronad)", flat, re.I):
         newcomer = "yes"
-    children = bool(re.search(r"hijos? menores|menores a cargo|familias con hijos|escolariza", flat, re.I))
-    with_job = bool(re.search(r"\b(bar|restaurante|tienda|comercio|centro social)\b", low))
-    name_town = town.name if town else "un municipio de Soria"
+    children = bool(re.search(r"hijos? menores|menores a cargo|familias con hijos|fillos? menores|escolariza", flat, re.I))
+    with_job = bool(re.search(r"\b(bar|restaurante|tienda|comercio|centro social|tenda)\b", low))
+    name_town = town.name if town else f"un municipio de {province_name}"
     if deadline is not None:
         status = "abierto" if deadline >= today else "cerrado"
     elif published is not None and (today - published).days <= RECENT_NOTICE_DAYS:
@@ -339,8 +374,9 @@ def bop_program(text: str, url: str, published: dt.date | None, today: dt.date,
         parts.append(f"Plazo {'aproximado ' if approx else ''}hasta el {deadline:%d/%m/%Y}.")
     if with_job:
         parts.append("El anuncio menciona también un negocio (bar, tienda…) del municipio.")
+    source = source or f"BOP de {province_name}"
     return {
-        "name": f"Alquiler de vivienda municipal en {name_town}",
+        "name": f"Alquiler de vivienda {'pública' if 'promocion publica' in low else 'municipal'} en {name_town}",
         "kind": "vivienda_municipal", "level": "municipal",
         "region": territory.PROVINCES[province][2], "province": province,
         "municipality": town.code if town else "", "promoter": f"Ayuntamiento de {name_town}" if town else "",
@@ -352,57 +388,61 @@ def bop_program(text: str, url: str, published: dt.date | None, today: dt.date,
         "max_age": None, "needs_children": children, "max_population": None, "newcomer_ok": newcomer,
         "status": status, "opens": published, "deadline": deadline, "url": url, "contact_url": "",
         "contact_email": emails[0][:254] if emails else "", "contact_phone": phone,
-        "source": f"BOP de Soria{', ' + published.strftime('%d/%m/%Y') if published else ''}",
+        "source": f"{source}{', ' + published.strftime('%d/%m/%Y') if published else ''}",
         "origin": "bop", "verified_at": today,
     }
 
 
-def refresh_bop_soria(db: Session, session: requests.Session, today: dt.date,
-                      lookback_days: int | None = None) -> RefreshResult:
+def with_title(text: str, notice: Notice) -> str:
+    """El título del listado va al final: a veces solo él dice «en régimen de arrendamiento»,
+    y al final no estorba a la cabecera, que es donde se busca el ayuntamiento."""
+    return f"{text}\n{notice.title}" if notice.title else text
+
+
+def _bulletin_lookback(db: Session, bulletin: Bulletin, today: dt.date) -> dt.date:
+    """Desde cuándo buscar: la última revisión buena (con margen) o, la primera vez, medio año."""
+    state = db.get(AppState, f"bulletin:{bulletin.province}")
+    last = _parse_date(state.value) if state else None
+    if last is None:
+        return today - dt.timedelta(days=FIRST_LOOKBACK_DAYS)
+    return min(last, today) - dt.timedelta(days=LOOKBACK_DAYS)
+
+
+def _mark_bulletin(db: Session, bulletin: Bulletin, today: dt.date) -> None:
+    key = f"bulletin:{bulletin.province}"
+    state = db.get(AppState, key) or AppState(key=key)
+    state.value = today.isoformat()
+    db.add(state)
+
+
+def refresh_bulletin(db: Session, session: requests.Session, today: dt.date, bulletin: Bulletin,
+                     since: dt.date | None = None) -> RefreshResult:
+    """Busca en un boletín, descarga los anuncios nuevos y guarda los que sean alquiler de vivienda municipal."""
     result = RefreshResult()
-    if lookback_days is None:
-        first = db.scalar(select(Program.id).where(Program.origin == "bop").limit(1)) is None
-        lookback_days = FIRST_LOOKBACK_DAYS if first else LOOKBACK_DAYS + 9
-    since = (today - dt.timedelta(days=lookback_days)).strftime("%d/%m/%Y")
-    details: list[str] = []
-    for word in BOP_SORIA_WORDS:
+    since = since or _bulletin_lookback(db, bulletin, today)
+    try:
+        notices = bulletin.find(session, since, today)
+    except Exception as exc:  # noqa: BLE001 — web caída, cambio de formato…: los demás boletines siguen
+        log.warning("%s: fallo en la búsqueda: %s", bulletin.name, exc)
+        result.errors.append(f"{bulletin.name}: búsqueda fallida ({exc.__class__.__name__})")
+        return result
+    known_keys = set(db.scalars(select(Program.key).where(Program.origin == "bop")))
+    known_urls = set(db.scalars(select(Program.url).where(Program.origin == "bop")))
+    fresh = [n for n in notices if n.key not in known_keys and n.url not in known_urls and promising(n)]
+    for notice in fresh[:MAX_BOP_NOTICES]:
         try:
-            response = session.post(BOP_SORIA_SEARCH, timeout=TIMEOUT, data={
-                "fecha_desde": since, "fecha_hasta": today.strftime("%d/%m/%Y"), "palabra": word})
-            response.raise_for_status()
-        except requests.RequestException as exc:
-            result.errors.append(f"BOP Soria «{word}»: {exc.__class__.__name__}")
+            text = bulletin.text(session, notice)
+        except Exception as exc:  # noqa: BLE001 — red, PDF dañado…: se sigue con el resto
+            result.errors.append(f"{bulletin.name} {notice.key}: {exc.__class__.__name__}")
             continue
-        for path in re.findall(r'href="(/index\.php/mod\.boloficial/mem\.detalle/id\.\d+[^"]*)"', response.text):
-            if path not in details:
-                details.append(path)
-        time.sleep(PAUSE_SECONDS)
-    known = set(db.scalars(select(Program.key).where(Program.origin == "bop")))
-    for path in details[:MAX_BOP_NOTICES]:
-        try:
-            page = session.get(BOP_SORIA_BASE + path, timeout=TIMEOUT)
-            page.raise_for_status()
-            pdf = re.search(r'href="(https?://bop\.dipsoria\.es/index\.php/mod\.documentos/mem\.descargar/'
-                            r'fichero\.documentos_(\d+)_[^"]+)"', page.text)
-            if not pdf:
-                continue
-            key = f"bop42:{pdf.group(2)}"
-            if key in known:
-                continue
-            document = session.get(pdf.group(1).replace("http://", "https://"), timeout=TIMEOUT)
-            document.raise_for_status()
-            text = pdf_text(document.content)
-        except Exception as exc:  # red, PDF dañado…: se sigue con el resto
-            result.errors.append(f"BOP Soria {path[-40:]}: {exc.__class__.__name__}")
-            continue
-        finally:
-            time.sleep(PAUSE_SECONDS)
-        values = bop_program(text, BOP_SORIA_BASE + path, None, today)
+        values = bop_program(with_title(text, notice), notice.url, notice.published, today,
+                             bulletin.province, bulletin.name) if text else None
         if values is None:
             continue
-        outcome = _upsert(db, key, values)
+        outcome = _upsert(db, notice.key, values)
         result.added += outcome == "added"
         result.updated += outcome == "updated"
+    _mark_bulletin(db, bulletin, today)
     return result
 
 
@@ -412,7 +452,9 @@ def refresh_all(db: Session, today: dt.date | None = None,
     today = today or dt.date.today()
     session = session or _session()
     total = RefreshResult()
-    for name, refresh in (("BDNS", refresh_bdns), ("BOP Soria", refresh_bop_soria)):
+    sources = [("BDNS", refresh_bdns)] + [
+        (b.name, lambda db, session, today, b=b: refresh_bulletin(db, session, today, b)) for b in BULLETINS]
+    for name, refresh in sources:
         try:
             part = refresh(db, session, today)
             db.commit()

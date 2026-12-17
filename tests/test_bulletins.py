@@ -1,0 +1,218 @@
+"""Boletines de provincia: mecanismo común (fechas, duplicados, fallos) y textos en gallego."""
+from __future__ import annotations
+
+import datetime as dt
+
+from renthome.web import opportunity_sources as sources
+from renthome.web import territory
+from renthome.web.bulletins import BULLETINS, Bulletin, Notice
+from renthome.web.models import AppState, Program
+
+from .conftest import db_session
+
+TODAY = dt.date(2026, 12, 17)
+
+HOUSING = """Boletín Oficial de la Provincia de Teruel
+Lunes, 7 de diciembre de 2026
+{town}
+Se convoca el arrendamiento de vivienda municipal sita en la Plaza Mayor, 1.
+Renta: 150 euros mensuales. Plazo de quince días naturales. Correo: secretaria@{slug}.es"""
+
+
+class FakeBulletin(Bulletin):
+    """Boletín de prueba: anuncios y textos fijos; cuenta descargas y fechas pedidas."""
+    province, name = "44", "BOP de Teruel"
+
+    def __init__(self, notices: list[Notice], texts: dict[str, str], fail: bool = False):
+        self.notices, self.texts, self.fail = notices, texts, fail
+        self.downloaded: list[str] = []
+        self.asked: list[tuple[dt.date, dt.date]] = []
+
+    def find(self, session, since, until):
+        self.asked.append((since, until))
+        if self.fail:
+            raise ConnectionError("boletín caído")
+        return self.notices
+
+    def text(self, session, notice):
+        self.downloaded.append(notice.key)
+        return self.texts[notice.key]
+
+
+def _notice(n: int) -> Notice:
+    return Notice(key=f"bop44:{n}", url=f"https://bop.test/{n}", published=dt.date(2026, 12, 7))
+
+
+def test_bulletin_saves_municipal_housing_and_skips_the_rest(app):
+    fake = FakeBulletin([_notice(1), _notice(2)], {
+        "bop44:1": HOUSING.format(town="ALLEPUZ", slug="allepuz"),
+        "bop44:2": "ALLEPUZ\nAprobación del presupuesto general de 2027"})
+    with db_session(app) as db:
+        result = sources.refresh_bulletin(db, None, TODAY, fake)
+        db.commit()
+        program = db.query(Program).filter(Program.key == "bop44:1").one()
+        assert result.added == 1 and db.query(Program).filter(Program.key == "bop44:2").count() == 0
+    assert program.municipality == "44021" and program.aid.startswith("150 €/mes")
+    assert program.deadline == dt.date(2026, 12, 22) and program.status == "abierto"
+    assert program.source == "BOP de Teruel, 07/12/2026" and program.contact_email == "secretaria@allepuz.es"
+
+
+def test_bulletin_looks_back_half_a_year_first_then_since_last_run(app):
+    fake = FakeBulletin([], {})
+    with db_session(app) as db:
+        sources.refresh_bulletin(db, None, TODAY, fake)
+        db.commit()
+        assert db.get(AppState, "bulletin:44").value == "2026-12-17"
+        sources.refresh_bulletin(db, None, TODAY + dt.timedelta(days=7), fake)
+    assert fake.asked[0][0] == TODAY - dt.timedelta(days=sources.FIRST_LOOKBACK_DAYS)
+    assert fake.asked[1][0] == TODAY - dt.timedelta(days=sources.LOOKBACK_DAYS)
+
+
+def test_bulletin_does_not_download_known_notices_again(app):
+    texts = {"bop44:1": HOUSING.format(town="ALLEPUZ", slug="allepuz")}
+    with db_session(app) as db:
+        sources.refresh_bulletin(db, None, TODAY, FakeBulletin([_notice(1)], texts))
+        db.commit()
+        again = FakeBulletin([_notice(1)], texts)
+        sources.refresh_bulletin(db, None, TODAY, again)
+        # misma página con otra clave (p. ej. las guardadas antes de este cambio): tampoco se repite
+        renamed = FakeBulletin([Notice(key="bop44:otro", url="https://bop.test/1")], texts)
+        sources.refresh_bulletin(db, None, TODAY, renamed)
+    assert again.downloaded == [] and renamed.downloaded == []
+
+
+def test_a_failing_bulletin_does_not_stop_the_others(app, monkeypatch):
+    down = FakeBulletin([], {}, fail=True)
+    up = FakeBulletin([_notice(1)], {"bop44:1": HOUSING.format(town="ALLEPUZ", slug="allepuz")})
+    monkeypatch.setattr(sources, "BULLETINS", (down, up))
+    monkeypatch.setattr(sources, "refresh_bdns", lambda db, session, today: sources.RefreshResult())
+    with db_session(app) as db:
+        result = sources.refresh_all(db, TODAY, session=object())
+        assert result.added == 1
+        assert any("búsqueda fallida" in e for e in result.errors)
+        assert db.get(AppState, "bulletin:44").value == "2026-12-17"   # el que funcionó queda anotado
+
+
+def test_galician_notice_is_understood():
+    town = territory.resolve("Viana do Bolo")
+    text = f"""Boletín Oficial da Provincia de Ourense
+{town.name.upper()}
+Anuncio de licitación do arrendamento de vivenda municipal en Grixoa.
+Renda: 1.800 euros anuais. Poderán presentarse ofertas ata o día 30 de decembro de 2026. Teléfono 988 34 00 01"""
+    values = sources.bop_program(text, "https://bop.test/g", dt.date(2026, 12, 10), TODAY, "32", "BOP de Ourense")
+    assert values is not None and values["municipality"] == town.code
+    assert values["deadline"] == dt.date(2026, 12, 30) and values["aid"].startswith("150 €/mes")
+    assert values["contact_phone"] == "988340001" and values["region"] == "galicia"
+
+
+def test_notices_from_the_xunta_are_ignored():
+    text = "XUNTA DE GALICIA\nConsellería de Vivenda\nArrendamento de vivenda en Lugo"
+    assert sources.bop_program(text, "u", TODAY, TODAY, "27") is None
+
+
+def test_every_bulletin_has_a_valid_province_and_unique_prefix():
+    prefixes = [b.key_prefix for b in BULLETINS]
+    assert len(prefixes) == len(set(prefixes))
+    assert all(b.province in territory.PROVINCES and b.name for b in BULLETINS)
+
+
+def test_ordinances_without_a_call_are_not_offers():
+    text = """AYUNTAMIENTO DE AVIÓN
+Exposición pública de la aprobación inicial de la Ordenanza reguladora de la vivienda municipal.
+Se somete a información pública por un plazo de treinta días hábiles."""
+    assert sources.bop_program(text, "u", TODAY, TODAY, "32") is None
+    offer = text.replace("Se somete", "Se abre convocatoria para la selección de inquilinos. Se somete")
+    assert sources.bop_program(offer, "u", TODAY, TODAY, "32") is not None
+
+
+def test_only_promising_titles_are_downloaded():
+    from renthome.web.bulletins import promising
+
+    def titled(title: str) -> Notice:
+        return Notice(key="k", url="u", title=title)
+
+    assert promising(Notice(key="k", url="u"))                       # sin título: se mira el texto
+    assert promising(titled("CONVOCATORIA DE CONCURSO PARA ARRENDAMIENTO DE DOS VIVIENDAS MUNICIPALES"))
+    assert promising(titled("Selección para o aluguer de vivenda social"))
+    assert not promising(titled("APROBACIÓN INICIAL ORDENANZA MUNICIPAL REGULADORA DE ALQUILER VIVIENDA"))
+    assert not promising(titled("CONVOCATORIA DE SUBVENCIONES PARA EL GASTO DE ENERGÍA ELÉCTRICA"))
+    assert not promising(titled("ADJUDICACIÓN DEL CONTRATO DE COMPRA-VENTA DE UNA VIVIENDA"))
+
+
+def test_bulletin_web_address_in_the_header_is_not_the_issuer():
+    text = """BOLETÍN OFICIAL DE LA PROVINCIA DE ZAMORA
+www.diputaciondezamora.es - BOLETÍN OFICIAL DE LA PROVINCIA DE ZAMORA
+AYUNTAMIENTO
+LA BÓVEDA DE TORO
+Convocatoria para la adjudicación de la vivienda municipal en régimen de alquiler social."""
+    values = sources.bop_program(text, "u", TODAY, TODAY, "49")
+    assert values is not None and values["promoter"] == "Ayuntamiento de La Bóveda de Toro"
+
+
+def test_issuer_line_names_the_town_even_if_the_word_is_ambiguous():
+    text = "AYUNTAMIENTO DE PORTO\nApertura del plazo de solicitud para la adjudicación de las viviendas municipales."
+    values = sources.bop_program(text, "u", TODAY, TODAY, "49")
+    assert values["municipality"] == territory.resolve("Porto (Zamora)").code
+
+
+def test_public_housing_announced_by_the_town_counts_even_if_the_body_cites_the_region():
+    text = """AYUNTAMIENTO DE CEDILLO
+Atendiendo a la comunicación de la Secretaría General de Vivienda, de la Consejería de Infraestructuras, Transporte y Vivienda, se abre el plazo de admisión de solicitudes para la promoción pública de 2 viviendas en régimen de arrendamiento."""
+    values = sources.bop_program(text, "u", TODAY, TODAY, "10")
+    assert values is not None and values["name"] == "Alquiler de vivienda pública en Cedillo"
+
+
+def test_lists_of_applicants_and_grants_are_not_downloaded():
+    from renthome.web.bulletins import promising
+    assert not promising(Notice(key="k", url="u", title="Listado de admitidos y baremados para la adjudicación de viviendas"))
+    assert not promising(Notice(key="k", url="u", title="Convocatoria de subvenciones en régimen de alquiler de vivienda"))
+
+
+class _Response:
+    def __init__(self, status: int, text: str = "", content_type: str = "text/plain"):
+        self.status_code, self.text, self.headers = status, text, {"Content-Type": content_type}
+
+
+class _RobotsSession:
+    headers = {"User-Agent": "RentHome/2.0"}
+
+    def __init__(self, response: _Response):
+        self.response, self.asked = response, 0
+
+    def get(self, url, **kw):
+        self.asked += 1
+        return self.response
+
+
+def test_robots_txt_is_respected_and_read_once(monkeypatch):
+    from renthome.web import bulletins
+    monkeypatch.setattr(bulletins, "_robots", {})
+    session = _RobotsSession(_Response(200, "User-agent: *\nDisallow: /detalle/\n"))
+    assert bulletins.allowed(session, "https://bop.test/buscar?x=1")
+    assert not bulletins.allowed(session, "https://bop.test/detalle/123")
+    assert session.asked == 1
+
+
+def test_missing_or_html_robots_means_no_rules(monkeypatch):
+    from renthome.web import bulletins
+    monkeypatch.setattr(bulletins, "_robots", {})
+    assert bulletins.allowed(_RobotsSession(_Response(404)), "https://a.test/detalle/1")
+    spa = _RobotsSession(_Response(200, "<html>Disallow: /</html>", "text/html"))   # SPA que sirve su portada
+    assert bulletins.allowed(spa, "https://b.test/detalle/1")
+
+
+def test_teruel_splits_date_windows_until_results_fit_in_one_page(monkeypatch):
+    from renthome.web.bulletins import Teruel
+    calls = []
+
+    def fake_search(self, session, word, since, until):
+        calls.append((since, until))
+        days = (until - since).days + 1
+        total = days                        # un anuncio por día
+        notices = [Notice(key=f"bop44:{since + dt.timedelta(days=i)}", url="u") for i in range(min(days, 10))]
+        return total, notices
+
+    monkeypatch.setattr(Teruel, "_search", fake_search)
+    found = Teruel()._window(None, "vivienda", dt.date(2026, 12, 1), dt.date(2026, 12, 30))
+    assert len({n.key for n in found}) == 30          # ningún día se pierde
+    assert len(calls) > 1 and calls[0] == (dt.date(2026, 12, 1), dt.date(2026, 12, 30))   # se partió el mes

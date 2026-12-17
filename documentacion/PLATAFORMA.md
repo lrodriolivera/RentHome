@@ -40,8 +40,12 @@ Renovación semanal (automática, la primera al arrancar):
 
 1. Base de Datos Nacional de Subvenciones: convocatorias para particulares sobre vivienda, despoblación y
    nuevos pobladores (la primera vez, medio año atrás).
-2. BOP de Soria: licitaciones de alquiler de vivienda municipal (texto sacado del PDF: municipio, renta, plazo,
-   teléfono, si prioriza familias o exige empadronamiento previo).
+2. Boletines oficiales de provincia (`renthome/web/bulletins.py`): licitaciones de alquiler de vivienda municipal
+   o pública de los ayuntamientos (municipio, renta, plazo, teléfono, si prioriza familias o exige
+   empadronamiento previo). Se leen los de Soria, Ourense, Guadalajara, Zaragoza, Teruel, Ávila, Salamanca,
+   Zamora y Cáceres. Cada uno busca desde su última revisión buena (la primera vez, medio año atrás), respeta
+   el `robots.txt` y espera entre peticiones (Ávila pide 10 s). Solo se descargan los anuncios cuyo título habla
+   de alquilar o adjudicar una vivienda; las ordenanzas, listas de admitidos y subvenciones se saltan.
 3. Las de plazo vencido pasan a «cerrado»; a los anuncios sin municipio se les busca.
 4. Aviso por correo (si hay SMTP) a quien tenga avisos activos con las oportunidades nuevas de sus zonas.
 
@@ -114,8 +118,11 @@ docker run --rm -v "$PWD/renthome:/app/renthome:ro" -v "$PWD/tools:/app/tools:ro
 
 - Los datos se extraen automáticamente: siempre hay que confirmar precio, contrato y disponibilidad con la inmobiliaria.
 - Algunas webs bloquean el acceso automático; se respeta y aparecen como «fallo» en el panel.
-- De los boletines provinciales solo se lee el de Soria (el único probado); el resto de provincias llega por la BDNS
-  o por la semilla. Añadir otro BOP es escribir su función en `opportunity_sources.py`.
+- Boletines provinciales: se leen 9 (ver arriba). No se leen porque su `robots.txt` prohíbe las páginas de los
+  anuncios: A Coruña, Pontevedra, Asturias (BOPA), Badajoz y Albacete. Ciudad Real tiene mal el certificado TLS
+  (no se desactiva la verificación). Huesca, Cuenca, Lugo, Palencia, León y Jaén necesitan recorrer sumarios o
+  PDF de boletines enteros; Burgos y Segovia no respondieron en las pruebas. Esas provincias llegan por la BDNS o
+  por la semilla. Añadir un boletín es escribir una subclase de `Bulletin` (`find` y `text`) en `bulletins.py`.
 - El municipio de un anuncio se deduce del texto; si no aparece, el piso sale con «tamaño del pueblo sin confirmar».
 - El descubrimiento parte de sugerencias de la IA (puede proponer webs que no existen: se descartan al verificarlas).
 - Los imprescindibles (parking, ascensor, terraza) suben arriba los anuncios que los mencionan; no descartan
