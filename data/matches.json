@@ -30,41 +30,7 @@
     1500
    ]
   ],
-  "last_seen": "2026-11-16",
-  "active": true
- },
- {
-  "url": "https://www.inmonlineibiza.com/inmueble/214",
-  "source": "Inmonline Ibiza",
-  "title": "ESTUPENDO APARTAMENTO EN CAN BONET",
-  "price": 1800,
-  "annual_price": null,
-  "bedrooms": 2,
-  "location": "Sant Antoni",
-  "term": "long",
-  "term_keywords": [
-   "alquiler anual",
-   "anual",
-   "todo el ano"
-  ],
-  "status": "available",
-  "operation": "rent",
-  "image": null,
-  "snippet": "amento en can bonet | ref.: 0244 | alquiler anual** | ¡descubre tu nuevo hogar en el corazon de can bonet, sant antoni de portmany! este espectacular atico en alquiler ofrece un estilo de vida moderno y comodo, con 80 m2 construidos que se distribuyen en dos amplios dormitorios y",
-  "matches": true,
-  "notes": [],
-  "score": 107,
-  "agency_web": "https://www.inmonlineibiza.com",
-  "id": "2b56f07b78fd",
-  "first_seen": "2026-11-15",
-  "first_matched": "2026-11-15",
-  "price_history": [
-   [
-    "2026-11-15",
-    1800
-   ]
-  ],
-  "last_seen": "2026-11-16",
+  "last_seen": "2026-12-17",
   "active": true
  },
  {
@@ -82,7 +48,7 @@
   "status": "available",
   "operation": "rent",
   "image": "https://media.mobiliagestion.es/Portals/inmoibizavende/Images/4591/24217506.jpg",
-  "snippet": "544 081 | info@ibizavende.com | ref: | 4591 | sant josep de sa talaia | cala tarida | 1,800 | €/month | flat in cala tarida with views of the sea and es vedra | 2 | rooms | 2 | bathrooms | 1 | garage | 120 | m2 | annual rental. please contact us by email; we cannot assist you by",
+  "snippet": "90 796 231 | priscila@ibizavende.com | ref: | 4591 | sant josep de sa talaia | cala tarida | 1,800 | €/month | flat in cala tarida with views of the sea and es vedra | 2 | rooms | 2 | bathrooms | 1 | garage | 120 | m2 | annual rental. please contact us by email; we cannot assist",
   "matches": true,
   "notes": [],
   "score": 107,
@@ -96,142 +62,118 @@
     1800
    ]
   ],
-  "last_seen": "2026-11-16",
+  "last_seen": "2026-12-17",
   "active": true
  },
  {
-  "url": "https://www.ibizavende.com/en_GB/property/4241",
-  "source": "Ibiza Vende",
-  "title": "Beautiful ground floor flat in a quiet location in San Antonio",
-  "price": 1800,
-  "annual_price": null,
-  "bedrooms": 2,
-  "location": "Sant Antoni",
-  "term": "long",
-  "term_keywords": [
-   "annual"
-  ],
-  "status": "available",
-  "operation": "rent",
-  "image": "https://media.mobiliagestion.es/Portals/inmoibizavende/Images/4241/20309278.jpg",
-  "snippet": "679 757 684 | lorena@ibizavende.com | ref: | 4241 | sant antoni de portmany | san antonio | 1,800 | €/month | beautiful ground floor flat in a quiet location in san antonio | 2 | rooms | 2 | bathrooms | 0 | garage | 80 | m2 | please contact us by e-mail; we cannot inform you by p",
-  "matches": true,
-  "notes": [],
-  "score": 107,
-  "agency_web": "https://www.ibizavende.com",
-  "id": "f1dfe2d5f1c6",
-  "first_seen": "2026-11-15",
-  "first_matched": "2026-11-15",
-  "price_history": [
-   [
-    "2026-11-15",
-    1800
-   ]
-  ],
-  "last_seen": "2026-11-16",
-  "active": true
- },
- {
-  "url": "https://www.ibizavende.com/en_GB/property/2729",
-  "source": "Ibiza Vende",
-  "title": "Year-round rental! Beautiful flat just opposite the sea in Figueretas",
-  "price": 1800,
-  "annual_price": null,
-  "bedrooms": 2,
-  "location": "Figueretes",
-  "term": "long",
-  "term_keywords": [
-   "year-round"
-  ],
-  "status": "available",
-  "operation": "rent",
-  "image": "https://media.mobiliagestion.es/Portals/inmoibizavende/Images/2729/9410113.jpg",
-  "snippet": "679 757 684 | lorena@ibizavende.com | ref: | 2729 | ibiza | figueretas | 1,800 | €/month | year-round rental! beautiful flat just opposite the sea in figueretas | 2 | rooms | 1 | bathrooms | 0 | garage | 85 | m2 | viewing appointments from 1/7! please contact us via e-mail only!",
-  "matches": true,
-  "notes": [],
-  "score": 107,
-  "agency_web": "https://www.ibizavende.com",
-  "id": "4b88a7bf9fa5",
-  "first_seen": "2026-11-16",
-  "first_matched": "2026-11-16",
-  "price_history": [
-   [
-    "2026-11-16",
-    1800
-   ]
-  ],
-  "last_seen": "2026-11-16",
-  "active": true
- },
- {
-  "url": "https://www.roxire.com/detalles-del-inmueble/piso-cala-de-bou-vistas-mar-2-habitaciones-parking-piscina/21576472",
-  "source": "Roxire",
-  "title": "Piso. Cala de Bou. Vistas mar 2 habitaciones parking piscina",
-  "price": 1800,
-  "annual_price": null,
-  "bedrooms": 2,
-  "location": "Cala de Bou",
-  "term": "unknown",
-  "term_keywords": [],
-  "status": "available",
-  "operation": "rent",
-  "image": "https://images.egorealestate.com/Z1280x960/OAYES/S5/C9364/P25418525/Tphoto/ID1ddb8301-0000-0500-0000-00001a174115.jpg?a=aae83528-4923-d5632-3934e-1295418525387902316843",
-  "snippet": "politica de cookies | | | gestionar datos | crm y paginas inmobiliarias por ego real estate | atencion: este sitio web utiliza cookies. puede aceptar o rechazar nuestras cookies haciendo clic en los botones a continuacion. un rechazo no limitara su experiencia como visitan",
-  "matches": true,
-  "notes": [
-   "sección de alquiler anual de la inmobiliaria"
-  ],
-  "score": 102,
+  "active": true,
   "agency_web": "https://www.roxire.com",
+  "annual_price": null,
+  "bedrooms": 2,
+  "first_matched": "2026-11-15",
+  "first_seen": "2026-11-15",
   "id": "c4912ba8c844",
-  "first_seen": "2026-11-15",
-  "first_matched": "2026-11-15",
-  "price_history": [
-   [
-    "2026-11-15",
-    1800
-   ]
-  ],
+  "image": "https://images.egorealestate.com/Z1280x960/OAYES/S5/C9364/P25418525/Tphoto/ID1ddb8301-0000-0500-0000-00001a174115.jpg?a=aae83528-4923-d5632-3934e-1295418525387902316843",
   "last_seen": "2026-11-16",
-  "active": true
- },
- {
-  "url": "https://www.roxire.com/detalles-del-inmueble/piso-vistas-mar-san-antonio-de-portmany-2-habitaciones-2-banos/25738023",
-  "source": "Roxire",
-  "title": "Piso vistas mar San Antonio de Portmany 2 habitaciones 2 baños",
-  "price": 1800,
-  "annual_price": null,
-  "bedrooms": 2,
-  "location": "Sant Antoni",
-  "term": "unknown",
-  "term_keywords": [],
-  "status": "available",
-  "operation": "rent",
-  "image": "https://images.egorealestate.com/Z1280x960/OAYES/S5/C9364/P30003328/Tphoto/ID80d0c901-0000-0500-0000-00001aba05fd.jpg?a=8ceff6e0-97d2-a2617-3431c-0300033284267902395820",
-  "snippet": "politica de cookies | | | gestionar datos | crm y paginas inmobiliarias por ego real estate | atencion: este sitio web utiliza cookies. puede aceptar o rechazar nuestras cookies haciendo clic en los botones a continuacion. un rechazo no limitara su experiencia como visitan",
+  "location": "Cala de Bou",
   "matches": true,
   "notes": [
    "sección de alquiler anual de la inmobiliaria"
   ],
-  "score": 102,
-  "agency_web": "https://www.roxire.com",
-  "id": "ebfbe197826a",
-  "first_seen": "2026-11-15",
-  "first_matched": "2026-11-15",
+  "operation": "rent",
+  "price": 1800,
   "price_history": [
    [
     "2026-11-15",
     1800
    ]
   ],
+  "score": 102,
+  "snippet": "politica de cookies | | | gestionar datos | crm y paginas inmobiliarias por ego real estate | atencion: este sitio web utiliza cookies. puede aceptar o rechazar nuestras cookies haciendo clic en los botones a continuacion. un rechazo no limitara su experiencia como visitan",
+  "source": "Roxire",
+  "status": "available",
+  "term": "unknown",
+  "term_keywords": [],
+  "title": "Piso. Cala de Bou. Vistas mar 2 habitaciones parking piscina",
+  "url": "https://www.roxire.com/detalles-del-inmueble/piso-cala-de-bou-vistas-mar-2-habitaciones-parking-piscina/21576472"
+ },
+ {
+  "active": true,
+  "agency_web": "https://www.roxire.com",
+  "annual_price": null,
+  "bedrooms": 2,
+  "first_matched": "2026-11-15",
+  "first_seen": "2026-11-15",
+  "id": "ebfbe197826a",
+  "image": "https://images.egorealestate.com/Z1280x960/OAYES/S5/C9364/P30003328/Tphoto/ID80d0c901-0000-0500-0000-00001aba05fd.jpg?a=8ceff6e0-97d2-a2617-3431c-0300033284267902395820",
   "last_seen": "2026-11-16",
+  "location": "Sant Antoni",
+  "matches": true,
+  "notes": [
+   "sección de alquiler anual de la inmobiliaria"
+  ],
+  "operation": "rent",
+  "price": 1800,
+  "price_history": [
+   [
+    "2026-11-15",
+    1800
+   ]
+  ],
+  "score": 102,
+  "snippet": "politica de cookies | | | gestionar datos | crm y paginas inmobiliarias por ego real estate | atencion: este sitio web utiliza cookies. puede aceptar o rechazar nuestras cookies haciendo clic en los botones a continuacion. un rechazo no limitara su experiencia como visitan",
+  "source": "Roxire",
+  "status": "available",
+  "term": "unknown",
+  "term_keywords": [],
+  "title": "Piso vistas mar San Antonio de Portmany 2 habitaciones 2 baños",
+  "url": "https://www.roxire.com/detalles-del-inmueble/piso-vistas-mar-san-antonio-de-portmany-2-habitaciones-2-banos/25738023"
+ },
+ {
+  "url": "https://www.ibizavende.com/en_GB/property/3004",
+  "source": "Ibiza Vende",
+  "title": "Charming apartment in Portinatx with stunning sea views and sunsets",
+  "price": 2000,
+  "annual_price": 2000,
+  "bedrooms": 2,
+  "location": "Portinatx",
+  "term": "mixed",
+  "term_keywords": [
+   "annual",
+   "permanent home",
+   "summer"
+  ],
+  "status": "available",
+  "operation": "rent",
+  "image": "https://media.mobiliagestion.es/Portals/inmoibizavende/Images/3004/11570772.jpg",
+  "snippet": "+34 648 47 84 58 | goya@ibizavende.com | ref: | 3004 | sant joan de labritja | portinax | 2,000 | €/month | charming apartment in portinatx with stunning sea views and sunsets | 2 | rooms | 2 | bathrooms | 0 | garage | 65 | m2 | please contact us by email; we cannot assist you b",
+  "matches": true,
+  "notes": [
+   "⚠️ menciona anual y temporada: confirmar contrato"
+  ],
+  "score": 100,
+  "agency_web": "https://www.ibizavende.com",
+  "id": "53e83ba4cd1f",
+  "first_seen": "2026-11-15",
+  "first_matched": "2026-12-17",
+  "price_history": [
+   [
+    "2026-11-15",
+    2300
+   ],
+   [
+    "2026-12-17",
+    2000
+   ]
+  ],
+  "last_seen": "2026-12-17",
   "active": true
  },
  {
   "url": "https://www.ibizavende.com/en_GB/property/4218",
   "source": "Ibiza Vende",
   "title": "Charming flat in the heart of Ibiza in the old town",
-  "price": 1340,
+  "price": 1250,
   "annual_price": null,
   "bedrooms": 1,
   "location": "Eivissa",
@@ -242,10 +184,10 @@
   "status": "available",
   "operation": "rent",
   "image": "https://media.mobiliagestion.es/Portals/inmoibizavende/Images/4218/20083006.jpg",
-  "snippet": "679 757 684 | lorena@ibizavende.com | ref: | 4218 | ibiza | ibiza centro | 1,340 | €/month | charming flat in the heart of ibiza in the old town | 1 | rooms | 1 | bathrooms | 0 | garage | 40 | m2 | annual rental! payment in advance! charming flat in the heart of ibiza’s old town.",
+  "snippet": "90 796 231 | priscila@ibizavende.com | ref: | 4218 | ibiza | ibiza centro | 1,250 | €/month | charming flat in the heart of ibiza in the old town | 1 | rooms | 1 | bathrooms | 0 | garage | 40 | m2 | annual rental! payment in advance! charming flat in the heart of ibiza’s old town",
   "matches": true,
   "notes": [],
-  "score": 71,
+  "score": 72,
   "agency_web": "https://www.ibizavende.com",
   "id": "e723da275efe",
   "first_seen": "2026-11-15",
@@ -254,9 +196,13 @@
    [
     "2026-11-15",
     1340
+   ],
+   [
+    "2026-12-17",
+    1250
    ]
   ],
-  "last_seen": "2026-11-16",
+  "last_seen": "2026-12-17",
   "active": true
  },
  {
@@ -288,40 +234,105 @@
     1400
    ]
   ],
-  "last_seen": "2026-11-16",
+  "last_seen": "2026-12-17",
   "active": true
  },
  {
-  "url": "https://www.roxire.com/detalles-del-inmueble/planta-baja-reformada-1habitacion-5minutos-de-la-playa-san-antonio/26904235",
-  "source": "Roxire",
-  "title": "PLANTA BAJA REFORMADA 1HABITACIÓN 5MINUTOS DE LA PLAYA SAN ANTONIO",
-  "price": 1300,
+  "url": "https://www.ibizavende.com/en_GB/property/5138",
+  "source": "Ibiza Vende",
+  "title": "Penthouse with terrace and stunning sea views in Cala Leña",
+  "price": 1500,
   "annual_price": null,
   "bedrooms": 1,
-  "location": "Sant Antoni",
-  "term": "unknown",
-  "term_keywords": [],
+  "location": "Santa Eulària",
+  "term": "long",
+  "term_keywords": [
+   "annual",
+   "year-round"
+  ],
   "status": "available",
   "operation": "rent",
+  "image": "https://media.mobiliagestion.es/Portals/inmoibizavende/Images/5138/31257320.jpg",
+  "snippet": "90 796 231 | priscila@ibizavende.com | ref: | 5138 | santa eularia des riu | cala llenya | 1,500 | €/month | penthouse with terrace and stunning sea views in cala lena | 1 | rooms | 1 | bathrooms | 1 | garage | 45 | m2 | available for rent immediately, year-round, with an 11-mont",
+  "matches": true,
+  "notes": [],
+  "score": 70,
+  "agency_web": "https://www.ibizavende.com",
+  "id": "21e61914b090",
+  "first_seen": "2026-12-17",
+  "first_matched": "2026-12-17",
+  "price_history": [
+   [
+    "2026-12-17",
+    1500
+   ]
+  ],
+  "last_seen": "2026-12-17",
+  "active": true
+ },
+ {
+  "url": "https://www.lovetoliveibiza.com/property/long-term-rental-one-bedroom-apartment-with-terrace-and-pool-in-siesta-santa-eularia-ibiza-a426/",
+  "source": "Love to Live Ibiza",
+  "title": "Long-term rental: one-bedroom apartment with terrace and pool in Siesta, Santa Eulària (Ibiza)",
+  "price": 1700,
+  "annual_price": 1700,
+  "bedrooms": 1,
+  "location": "Siesta",
+  "term": "long",
+  "term_keywords": [
+   "long-term"
+  ],
+  "status": "available",
+  "operation": "rent",
+  "image": "https://www.lovetoliveibiza.com/wp-content/uploads/2026/12/fdf5dda7-0004302498.jpg",
+  "snippet": "seasonal | love to be on holiday | holidays | six senses | services | love to be different | why we are different | team | love to sell | contact | log in | long-term rental: one-bedroom apartment with terrace and pool in siesta, santa eularia (ibiza) – a426 | for rent, long ter",
+  "matches": true,
+  "notes": [],
+  "score": 68,
+  "agency_web": "https://www.lovetoliveibiza.com",
+  "id": "aea51bfffdd9",
+  "first_seen": "2026-12-17",
+  "first_matched": "2026-12-17",
+  "price_history": [
+   [
+    "2026-12-17",
+    1700
+   ]
+  ],
+  "last_seen": "2026-12-17",
+  "active": true
+ },
+ {
+  "active": true,
+  "agency_web": "https://www.roxire.com",
+  "annual_price": null,
+  "bedrooms": 1,
+  "first_matched": "2026-11-15",
+  "first_seen": "2026-11-15",
+  "id": "8a3ef8f03ef0",
   "image": "https://images.egorealestate.com/Z1280x960/OAYES/S5/C9364/P31344632/Tphoto/IDf847de01-0000-0500-0000-00001ac409ee.jpg?a=8675d746-903f-e9428-3188a-9762313446325902393404",
-  "snippet": "politica de cookies | | | gestionar datos | crm y paginas inmobiliarias por ego real estate | atencion: este sitio web utiliza cookies. puede aceptar o rechazar nuestras cookies haciendo clic en los botones a continuacion. un rechazo no limitara su experiencia como visitan",
+  "last_seen": "2026-11-16",
+  "location": "Sant Antoni",
   "matches": true,
   "notes": [
    "sección de alquiler anual de la inmobiliaria"
   ],
-  "score": 67,
-  "agency_web": "https://www.roxire.com",
-  "id": "8a3ef8f03ef0",
-  "first_seen": "2026-11-15",
-  "first_matched": "2026-11-15",
+  "operation": "rent",
+  "price": 1300,
   "price_history": [
    [
     "2026-11-15",
     1300
    ]
   ],
-  "last_seen": "2026-11-16",
-  "active": true
+  "score": 67,
+  "snippet": "politica de cookies | | | gestionar datos | crm y paginas inmobiliarias por ego real estate | atencion: este sitio web utiliza cookies. puede aceptar o rechazar nuestras cookies haciendo clic en los botones a continuacion. un rechazo no limitara su experiencia como visitan",
+  "source": "Roxire",
+  "status": "available",
+  "term": "unknown",
+  "term_keywords": [],
+  "title": "PLANTA BAJA REFORMADA 1HABITACIÓN 5MINUTOS DE LA PLAYA SAN ANTONIO",
+  "url": "https://www.roxire.com/detalles-del-inmueble/planta-baja-reformada-1habitacion-5minutos-de-la-playa-san-antonio/26904235"
  },
  {
   "url": "https://www.living-in-ibiza.com/es/0__892_93_3_/santa-eularia-des-riu-acogedor-apartamento-con-piscina-comunitaria-en-alquiler-anual-alquiler-de-larga-duracion-amueblado-santa-eularia-des-riu-ibiza.html",
@@ -354,42 +365,7 @@
     1900
    ]
   ],
-  "last_seen": "2026-11-16",
-  "active": true
- },
- {
-  "url": "https://www.lovetoliveibiza.com/property/long-term-seasonal-rental-modern-apartment-with-terrace-in-talamanca-ibiza-a413/",
-  "source": "Love to Live Ibiza",
-  "title": "LONG-TERM SEASONAL RENTAL – Modern Apartment with Terrace in Talamanca, Ibiza",
-  "price": 1600,
-  "annual_price": 1600,
-  "bedrooms": 1,
-  "location": "Talamanca",
-  "term": "mixed",
-  "term_keywords": [
-   "long-term",
-   "seasonal"
-  ],
-  "status": "available",
-  "operation": "rent",
-  "image": "https://www.lovetoliveibiza.com/wp-content/uploads/2026/10/f321b1e9-0004215688.jpg",
-  "snippet": "seasonal | love to be on holiday | holidays | six senses | services | love to be different | why we are different | team | love to sell | contact | log in | long-term seasonal rental – modern apartment with terrace in talamanca, ibiza – a413 | for rent, long term rentals | €1,60",
-  "matches": true,
-  "notes": [
-   "⚠️ menciona anual y temporada: confirmar contrato"
-  ],
-  "score": 64,
-  "agency_web": "https://www.lovetoliveibiza.com",
-  "id": "f2b590c14a27",
-  "first_seen": "2026-11-15",
-  "first_matched": "2026-11-15",
-  "price_history": [
-   [
-    "2026-11-15",
-    1600
-   ]
-  ],
-  "last_seen": "2026-11-16",
+  "last_seen": "2026-12-17",
   "active": true
  },
  {
@@ -410,7 +386,7 @@
   "status": "available",
   "operation": "rent",
   "image": "https://media.mobiliagestion.es/Portals/inmoibizavende/Images/5051/28677629.jpg",
-  "snippet": "+34 648 47 84 58 | goya@ibizavende.com | ref: | 5051 | ibiza | ibiza centro | 1,800 | €/month | cozy apartment in the heart of ibiza with a parking space | 1 | rooms | 1 | bathrooms | 1 | garage | 70 | m2 | winter seasonal rental at €1,200/month. | summer seasonal rental at €2,5",
+  "snippet": "90 796 231 | priscila@ibizavende.com | ref: | 5051 | ibiza | ibiza centro | 1,800 | €/month | cozy apartment in the heart of ibiza with a parking space | 1 | rooms | 1 | bathrooms | 1 | garage | 70 | m2 | winter seasonal rental at €1,200/month. | summer seasonal rental at €2,500/",
   "matches": true,
   "notes": [
    "⚠️ menciona anual y temporada: confirmar contrato"
@@ -426,7 +402,76 @@
     1800
    ]
   ],
-  "last_seen": "2026-11-16",
+  "last_seen": "2026-12-17",
+  "active": true
+ },
+ {
+  "url": "https://longtermrentalibiza.com/property/apartment-bou-beach/",
+  "source": "Long Term Rental Ibiza",
+  "title": "Apartment Bou Beach",
+  "price": 1800,
+  "annual_price": null,
+  "bedrooms": 1,
+  "location": "Cala de Bou",
+  "term": "mixed",
+  "term_keywords": [
+   "annual",
+   "year-round",
+   "long-term",
+   "winter"
+  ],
+  "status": "available",
+  "operation": "rent",
+  "image": "https://longtermrentalibiza.com/wp-content/uploads/2025/09/Longterm-Rental-Ibiza-Apartment-Bou-Beach-5.jpeg",
+  "snippet": "apartment bou beach | direct available | €1,800 per month | 1 | of | 8 | property id : | rh-60398-property | share | added to favorites | add to favorites | print | bedrooms | 1 | bathrooms | 1 | area | 80 | m2 | description | annual rental – port des torrent. bright and spaci",
+  "matches": true,
+  "notes": [
+   "⚠️ menciona anual y temporada: confirmar contrato"
+  ],
+  "score": 62,
+  "agency_web": "https://longtermrentalibiza.com",
+  "id": "79e4d834b8a7",
+  "first_seen": "2026-11-15",
+  "first_matched": "2026-11-15",
+  "price_history": [
+   [
+    "2026-11-15",
+    1800
+   ]
+  ],
+  "last_seen": "2026-12-17",
+  "active": true
+ },
+ {
+  "url": "https://www.ibizavende.com/en_GB/property/1142",
+  "source": "Ibiza Vende",
+  "title": "Beautiful new apartment in Chueca, center of Madrid",
+  "price": 2000,
+  "annual_price": null,
+  "bedrooms": 1,
+  "location": null,
+  "term": "unknown",
+  "term_keywords": [],
+  "status": "available",
+  "operation": "rent",
+  "image": "https://media.mobiliagestion.es/Portals/inmoibizavende/Images/1142/8133118.jpg",
+  "snippet": "544 081 | info@ibizavende.com | ref: | 1142 | madrid | chueca | 660,000 | € | 2,000 | €/month | beautiful new apartment in chueca, center of madrid | 1 | rooms | 1 | bathrooms | 0 | garage | 55 | m2 | no agencies, please. please contact us via email; we are unable to handle inqu",
+  "matches": true,
+  "notes": [
+   "sección de alquiler anual de la inmobiliaria"
+  ],
+  "score": 60,
+  "agency_web": "https://www.ibizavende.com",
+  "id": "02d0bb1b5ac1",
+  "first_seen": "2026-12-17",
+  "first_matched": "2026-12-17",
+  "price_history": [
+   [
+    "2026-12-17",
+    2000
+   ]
+  ],
+  "last_seen": "2026-12-17",
   "active": true
  }
 ]
