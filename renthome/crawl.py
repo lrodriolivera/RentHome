@@ -74,6 +74,26 @@ def _badges(html: str, base: str, detail_rx) -> dict[str, str]:
     return out
 
 
+NO_DETAILS = "no se encontraron fichas (¿cambió la web?)"
+
+
+def unreachable_reason(fetcher, src: dict) -> str | None:
+    """Motivo si ninguna página de inicio se pudo leer (web caída), o None si alguna respondió."""
+    failures = getattr(fetcher, "failures", {})
+    reasons = [failures.get(u) for u in src["start_urls"]]
+    if reasons and all(reasons):
+        return reasons[0]
+    return None
+
+
+def empty_error(fetcher, src: dict) -> str:
+    """Mensaje cuando no salen fichas: distingue una web caída de una que ha cambiado."""
+    reason = unreachable_reason(fetcher, src)
+    if reason:
+        return f"la web no responde ({reason}); se reintentará"
+    return NO_DETAILS
+
+
 def discover(fetcher: Fetcher, src: dict) -> tuple[list[str], dict[str, str]]:
     """Devuelve las URLs de fichas encontradas en las páginas de listado
     y el estado (alquilado/reservado) que muestre el propio listado."""
@@ -125,7 +145,7 @@ def crawl_source(fetcher: Fetcher, src: dict, max_details: int) -> tuple[list[di
         log.exception("Error recorriendo %s", src["name"])
         return [], [f"{src['name']}: {e}"]
     if not urls:
-        errors.append(f"{src['name']}: no se encontraron fichas (¿cambió la web?)")
+        errors.append(f"{src['name']}: {empty_error(fetcher, src)}")
     results = []
     for url in urls[:max_details]:
         html = fetcher.get(url, render=src.get("render_details", False))

@@ -28,6 +28,8 @@ class Fetcher:
             "Accept-Language": "es-ES,es;q=0.9,en;q=0.8",
         })
         self._last: dict[str, float] = {}
+        # url -> motivo del último fallo («HTTP 500», «ConnectionError»...); se borra al leerla bien
+        self.failures: dict[str, str] = {}
         self._pw = None
         self._browser = None
 
@@ -42,6 +44,7 @@ class Fetcher:
     def get(self, url: str, render: bool = False) -> str | None:
         if render:
             return self.render(url)
+        self.failures.pop(url, None)
         for attempt in range(3):
             self._wait(url)
             try:
@@ -52,11 +55,13 @@ class Fetcher:
                 if r.status_code == 200:
                     r.encoding = r.encoding if r.encoding and r.encoding.lower() != "iso-8859-1" else r.apparent_encoding
                     return r.text
+                self.failures[url] = f"HTTP {r.status_code}"
                 if r.status_code in (404, 410):
                     log.info("  %s -> %s", url, r.status_code)
                     return None
                 log.warning("  %s -> HTTP %s (intento %d)", url, r.status_code, attempt + 1)
             except requests.RequestException as e:
+                self.failures[url] = e.__class__.__name__
                 log.warning("  %s -> %s (intento %d)", url, e.__class__.__name__, attempt + 1)
             time.sleep(2 * (attempt + 1))
         return None
@@ -90,6 +95,7 @@ class Fetcher:
             return False
 
     def render(self, url: str) -> str | None:
+        self.failures.pop(url, None)
         if not self.render_available():
             log.warning("  Playwright no instalado: no se puede renderizar %s", url)
             return None
@@ -110,7 +116,11 @@ class Fetcher:
             if self.url_guard is not None:
                 page.route("**/*", self._guard_route)
             try:
-                page.goto(url, wait_until="networkidle", timeout=self.timeout * 2000)
+                response = page.goto(url, wait_until="networkidle", timeout=self.timeout * 2000)
+                if response is not None and response.status >= 400:
+                    self.failures[url] = f"HTTP {response.status}"
+                    log.warning("  render %s -> HTTP %s", url, response.status)
+                    return None
                 page.wait_for_timeout(2500)
                 # desplazar para cargar listados perezosos
                 for _ in range(4):
@@ -120,6 +130,7 @@ class Fetcher:
             finally:
                 page.close()
         except Exception as e:  # noqa: BLE001
+            self.failures[url] = e.__class__.__name__
             log.warning("  render %s falló: %s", url, e)
             return None
 

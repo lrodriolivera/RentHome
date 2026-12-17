@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from ..crawl import discover
+from ..crawl import NO_DETAILS, discover, empty_error
 from ..filters import effective_price, evaluate
 from ..parse import extract_with_text
 from . import contact, features, geo, territory
@@ -100,10 +100,10 @@ def crawl_agency(factory: sessionmaker[Session], agency_id: int, fetcher) -> Cra
         log.warning("%s: fallo al leer los listados: %s", name, exc)
         return _finish(factory, agency_id, CrawlResult(error=f"no se pudieron leer los listados: {exc}"[:200]))
     if not urls:
-        return _finish(factory, agency_id, CrawlResult(error="no se encontraron fichas (¿cambió la web?)"))
+        return _finish(factory, agency_id, CrawlResult(error=empty_error(fetcher, config)))
     urls = [u for u in urls if u.lower().startswith(("http://", "https://"))][:MAX_URLS_PER_AGENCY]
     if not urls:
-        return _finish(factory, agency_id, CrawlResult(error="no se encontraron fichas (¿cambió la web?)"))
+        return _finish(factory, agency_id, CrawlResult(error=NO_DETAILS))
 
     fresh: dict[str, dict] = {}
     budget = MAX_DETAILS_PER_RUN

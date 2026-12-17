@@ -25,7 +25,8 @@ USER_AGENT = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like G
 USER_REFRESH_HOURS = 3       # "Buscar ahora" no vuelve a rastrear lo que se leyó hace menos de esto
 AUTO_REFRESH_HOURS = 24      # rastreo automático diario
 SCHEDULER_INTERVAL_SECONDS = 30 * 60
-MAX_CONSECUTIVE_FAILURES = 5  # tras tantos fallos seguidos, el rastreo automático la deja en paz
+MAX_CONSECUTIVE_FAILURES = 5  # tras tantos fallos seguidos, el rastreo automático la espacia
+FAILING_RETRY_HOURS = 24 * 7  # ...y solo la reintenta una vez por semana, por si la web vuelve
 DISCOVERY_INTERVAL_DAYS = 7
 DISCOVERY_STATE_KEY = "last_discovery"
 OPPORTUNITIES_INTERVAL_DAYS = 7
@@ -34,12 +35,19 @@ AI_BATCH_PER_JOB = 40
 
 
 def stale_agencies(db: Session, areas: list[str] | None, max_age_hours: float, include_failing: bool) -> list[Agency]:
-    cutoff = utcnow() - dt.timedelta(hours=max_age_hours)
+    now = utcnow()
+    cutoff = now - dt.timedelta(hours=max_age_hours)
+    failing_cutoff = now - dt.timedelta(hours=max(max_age_hours, FAILING_RETRY_HOURS))
     agencies = db.scalars(select(Agency).where(Agency.enabled)).all()
-    return [a for a in agencies
-            if (areas is None or set(a.area_list) & set(areas))
-            and (a.last_crawled_at is None or a.last_crawled_at < cutoff)
-            and (include_failing or a.consecutive_failures < MAX_CONSECUTIVE_FAILURES)]
+
+    def due(a: Agency) -> bool:
+        if a.last_crawled_at is None:
+            return True
+        if not include_failing and a.consecutive_failures >= MAX_CONSECUTIVE_FAILURES:
+            return a.last_crawled_at < failing_cutoff
+        return a.last_crawled_at < cutoff
+
+    return [a for a in agencies if (areas is None or set(a.area_list) & set(areas)) and due(a)]
 
 
 def pending_agency_ids(db: Session) -> set[int]:
