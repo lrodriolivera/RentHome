@@ -12,7 +12,7 @@ from ..parse import norm
 from . import catalog, territory
 from .criteria import (area_keys, is_national, municipality_codes, region_keys, search_areas,
                        wanted_services)
-from .models import AreaReport, Listing, UserListing, utcnow
+from .models import AreaReport, Listing, UserListing, utcnow, visible_listing
 
 MIN_PLAUSIBLE_RENT = 300          # islas y Barcelona: por debajo, casi seguro un error de lectura
 MIN_PLAUSIBLE_RURAL_RENT = 90     # en pueblos hay alquileres municipales de 100-300 €
@@ -124,7 +124,7 @@ def find(db: Session, criteria, user_id: int, new_since: dt.datetime | None = No
     states = {s.listing_id: s for s in db.scalars(select(UserListing).where(UserListing.user_id == user_id))}
     # el texto completo de la ficha solo lo usa la IA: no se carga para pintar listados
     base = select(Listing).options(joinedload(Listing.agency), defer(Listing.text))
-    query = base.where(Listing.active, Listing.eligible)
+    query = base.where(visible_listing())
     if only_saved:
         saved_ids = [lid for lid, s in states.items() if s.state == "saved"]
         query = base.where(Listing.id.in_(saved_ids))

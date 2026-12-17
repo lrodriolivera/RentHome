@@ -92,3 +92,47 @@ def test_healthy_agency_keeps_the_normal_interval(app):
     _set(app, agency, MAX_CONSECUTIVE_FAILURES - 1, days_ago=2)
     with db_session(app) as db:
         assert [a.id for a in stale_agencies(db, None, 24, include_failing=False)] == [agency]
+
+
+# ---------- anuncios de una inmobiliaria con la web caída ----------
+
+def _mark_down(app, agency: int, down: bool) -> None:
+    with db_session(app) as db:
+        db.get(Agency, agency).last_status = "la web no responde (HTTP 500); se reintentará" if down else ""
+        db.commit()
+
+
+def test_listings_of_a_down_site_are_hidden_until_it_answers(app):
+    from renthome.web import territory
+
+    from .conftest import add_listing, add_user, csrf, login
+
+    town = territory.resolve("Eivissa")
+    healthy, down = add_agency(app, name="Sana"), add_agency(app, name="Caída")
+    add_listing(app, healthy, "1", title="Piso de la sana", municipality=town.code)
+    saved = add_listing(app, down, "2", title="Piso de la caída", municipality=town.code)
+    add_user(app, "ana@example.org", areas="ibiza", max_price=2000)
+    client = login(app, "ana@example.org")
+    client.post(f"/pisos/{saved}/estado", data={"state": "saved", "next": "/pisos", "csrf_token": csrf(client, "/pisos")})
+
+    _mark_down(app, down, True)
+    page, town_page = client.get("/pisos").text, client.get(f"/municipios/{town.code}").text
+    assert "Piso de la sana" in page and "Piso de la caída" not in page
+    assert "Piso de la sana" in town_page and "Piso de la caída" not in town_page
+    favourites = client.get("/favoritos").text  # lo guardado se conserva, con el aviso
+    assert "Piso de la caída" in favourites and "web de la inmobiliaria caída" in favourites
+
+    _mark_down(app, down, False)  # primer rastreo bueno: vuelven solos
+    assert "Piso de la caída" in client.get("/pisos").text
+
+
+def test_a_changed_site_does_not_hide_its_listings(app):
+    from .conftest import add_listing, add_user, login
+
+    agency = add_agency(app)
+    add_listing(app, agency, "1", title="Piso visible")
+    with db_session(app) as db:
+        db.get(Agency, agency).last_status = NO_DETAILS
+        db.commit()
+    add_user(app, "ana@example.org", areas="ibiza", max_price=2000)
+    assert "Piso visible" in login(app, "ana@example.org").get("/pisos").text

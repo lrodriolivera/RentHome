@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, defer, joinedload
 from . import catalog, contact, forms, programs, territory
 from .config import Settings
 from .deps import audit, flash, get_db, get_settings, render, require_admin, require_user, verify_csrf
-from .models import Agency, Listing, Program, SavedSearch, User, UserProgram, utcnow
+from .models import Agency, Listing, Program, SavedSearch, User, UserProgram, utcnow, visible_listing
 from .routes_ai import read_draft, user_state
 from .routes_search import MAX_SAVED_SEARCHES, safe_next
 
@@ -117,7 +117,7 @@ async def set_program_state(program_id: int, request: Request, user: User = Depe
 
 def _town_listings(db: Session, town: territory.Municipality) -> list[Listing]:
     return list(db.scalars(select(Listing).options(joinedload(Listing.agency), defer(Listing.text)).where(
-        Listing.municipality == town.code, Listing.active, Listing.eligible).order_by(Listing.price)))
+        Listing.municipality == town.code, visible_listing()).order_by(Listing.price)))
 
 
 @router.get("/api/municipios")
@@ -133,7 +133,7 @@ def towns(request: Request, user: User = Depends(require_user), db: Session = De
     max_population = int(limit) if limit in catalog.POPULATION_LIMITS and limit else None
     with_offers = request.query_params.get("con_oferta") == "1"
     listing_counts = dict(db.execute(select(Listing.municipality, func.count()).where(
-        Listing.active, Listing.eligible, Listing.municipality.is_not(None)).group_by(Listing.municipality)).all())
+        visible_listing(), Listing.municipality.is_not(None)).group_by(Listing.municipality)).all())
     program_counts = dict(db.execute(select(Program.municipality, func.count()).where(
         Program.municipality != "", Program.status.in_(programs.VISIBLE_STATUS)).group_by(Program.municipality)).all())
     searched = bool(region or province or query or max_population or with_offers)

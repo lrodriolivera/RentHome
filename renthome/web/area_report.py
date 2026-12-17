@@ -23,7 +23,7 @@ from . import catalog
 from .ai import LLM, LLMUnavailable, as_text, interactive
 from .area_sources import CATEGORIES, AreaSources, Location, SourceError
 from .criteria import search_areas
-from .models import AreaReport, Listing, SavedSearch, SearchPreference, User, utcnow
+from .models import AreaReport, Listing, SavedSearch, SearchPreference, User, utcnow, visible_listing
 
 log = logging.getLogger("renthome.area")
 
@@ -256,7 +256,7 @@ class AreaReportRunner:
                 return 0
             analysed = select(AreaReport.listing_id)
             listings = list(db.scalars(select(Listing.id).where(
-                Listing.active, Listing.eligible, Listing.area.in_(areas), Listing.id.not_in(analysed))
+                visible_listing(), Listing.area.in_(areas), Listing.id.not_in(analysed))
                 .order_by(Listing.first_seen.desc()).limit(SCAN_BATCH)))
             reports = [AreaReport(listing_id=listing_id, requested_by=None) for listing_id in listings]
             db.add_all(reports)

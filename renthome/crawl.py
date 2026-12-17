@@ -75,6 +75,7 @@ def _badges(html: str, base: str, detail_rx) -> dict[str, str]:
 
 
 NO_DETAILS = "no se encontraron fichas (¿cambió la web?)"
+SITE_DOWN = "la web no responde"  # inicio del aviso cuando ninguna página de inicio responde
 
 
 def unreachable_reason(fetcher, src: dict) -> str | None:
@@ -90,7 +91,7 @@ def empty_error(fetcher, src: dict) -> str:
     """Mensaje cuando no salen fichas: distingue una web caída de una que ha cambiado."""
     reason = unreachable_reason(fetcher, src)
     if reason:
-        return f"la web no responde ({reason}); se reintentará"
+        return f"{SITE_DOWN} ({reason}); se reintentará"
     return NO_DETAILS
 
 

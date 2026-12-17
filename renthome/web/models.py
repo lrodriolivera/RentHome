@@ -4,9 +4,10 @@ from __future__ import annotations
 import datetime as dt
 import secrets
 
-from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text
+from sqlalchemy import Boolean, and_, select, Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from ..crawl import SITE_DOWN
 from .db import Base
 
 
@@ -197,6 +198,11 @@ class Agency(Base):
     def area_list(self) -> list[str]:
         return [a for a in self.areas.split(",") if a]
 
+    @property
+    def site_down(self) -> bool:
+        """Su web no respondió en el último rastreo: sus anuncios no se pueden comprobar."""
+        return self.last_status.startswith(SITE_DOWN)
+
 
 class Listing(Base):
     """Anuncio rastreado. Compartido por todos los usuarios; no contiene datos personales."""
@@ -384,3 +390,13 @@ class UserProgram(Base):
     state: Mapped[str] = mapped_column(String(8), default="")           # "" | saved | hidden
     contacted_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+
+
+def visible_listing():
+    """Condición SQL de un anuncio que se enseña: activo, válido y de una inmobiliaria cuya web responde.
+
+    Mientras la web de una inmobiliaria está caída sus anuncios no se pueden comprobar
+    (pueden estar ya alquilados), así que se ocultan; vuelven solos al primer rastreo bueno.
+    """
+    down = select(Agency.id).where(Agency.last_status.startswith(SITE_DOWN))
+    return and_(Listing.active, Listing.eligible, Listing.agency_id.not_in(down))
