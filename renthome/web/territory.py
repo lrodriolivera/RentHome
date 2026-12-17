@@ -230,7 +230,9 @@ _AMBIGUOUS = {"real", "porto", "mata", "pinar", "campo", "rio", "villa", "torre"
               "centro", "alameda", "cabanas", "riba", "olivar", "llano", "mesas", "arroyo", "barco", "castillo",
               "pozo", "monte", "fuente", "huerta", "molinos", "nava", "oliva", "palma", "parra", "pueblo", "salas",
               "vega", "vera", "venta", "ventas", "caserio", "casas", "piedras", "tejado", "torres", "cuevas", "sotos",
-              "sant joan", "san juan", "santa maria", "san martin", "sant pere", "san pedro", "bueu", "a estrada"}
+              "sant joan", "san juan", "santa maria", "san martin", "sant pere", "san pedro", "bueu", "a estrada",
+              # «la antigua Casa Escuela», «la Unión Europea», «la granja escuela», «la Guardia Civil», «aldea»
+              "antigua", "la antigua", "union", "la union", "granja", "la granja", "guardia", "aldea"}
 
 
 def detect(texts: list[str], provinces: set[str] | None = None) -> Municipality | None:

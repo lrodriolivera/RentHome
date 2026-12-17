@@ -388,3 +388,17 @@ Se convoca la adjudicación del arrendamiento de vivienda en la casa de concejo.
 Calle Adrián González s/n, CP34829 Cillamayor, Palencia."""
     program = sources.bop_program(text, "https://pal.test/b", dt.date(2026, 11, 20), TODAY, "34", "BOP de Palencia")
     assert program is not None and not program["municipality"]
+
+
+def test_common_words_are_not_towns_but_the_issuer_line_still_is():
+    body = "Arrendamiento de la vivienda de la antigua Casa Escuela de la localidad de Solle (c/ Real, 13)"
+    assert territory.detect([body], {"24"}) is None
+    assert territory.detect(["Fondos de la Unión Europea"], {"30"}) is None
+    header = "Publicado el 1 de julio de 2026\nAYUNTAMIENTO DE LA ANTIGUA\nArrendamiento de vivienda municipal"
+    program = sources.bop_program(header, "https://leon.test/a", dt.date(2026, 7, 1), TODAY, "24", "BOP de León")
+    assert program is not None and program["municipality"] == "24005"
+
+
+def test_term_written_after_a_colon_counts():
+    flat = "7.- Presentación de ofertas A) Plazo: Durante 15 días naturales, contados desde el siguiente al de la publicación"
+    assert sources._deadline(flat, dt.date(2026, 7, 21)) == (dt.date(2026, 8, 5), True)

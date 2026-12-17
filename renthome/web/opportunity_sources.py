@@ -299,7 +299,7 @@ HOUSING_RE = re.compile(r"(arrendamiento|alquiler|arrendar|arrendamento|aluguer|
 OTHER_BODY_RE = re.compile(r"diputacion|deputacion|administracion del estado|ministerio|junta de|xunta de|"
                            r"comunidad autonoma|confederacion|consejeria|conselleria")
 UNTIL_RE = re.compile(r"\b(?:hasta|ata) (?:las [\d:.h ]+ del |el (?:día )?|o (?:día )?)?(\d{1,2} de \w+ de \d{4})", re.I)
-TERM_RE = re.compile(r"(?:plazo|prazo) de (\w+|\d+) d[ií]as (h[aá]biles|naturais|naturales)", re.I)
+TERM_RE = re.compile(r"(?:plazo|prazo)(?: de|:)? (?:durante )?(\w+|\d+) d[ií]as (h[aá]biles|naturais|naturales)", re.I)
 MONTH_TERM_RE = re.compile(r"(?:plazo|prazo) (?:de |d')?(d?un|dous|dos|tres|\d+) mes(?:es)?\b", re.I)
 MONTH_WORDS = {"un": 1, "dun": 1, "dos": 2, "dous": 2, "tres": 3}
 TERM_WORDS = {"cinco": 5, "siete": 7, "sete": 7, "diez": 10, "dez": 10, "quince": 15, "veinte": 20, "vinte": 20,
