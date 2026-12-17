@@ -8,7 +8,7 @@ from urllib.parse import urljoin, urldefrag, urlparse
 
 from bs4 import BeautifulSoup
 
-from .fetch import Fetcher
+from .fetch import CHALLENGE, Fetcher
 from .parse import extract
 
 log = logging.getLogger(__name__)
@@ -76,6 +76,8 @@ def _badges(html: str, base: str, detail_rx) -> dict[str, str]:
 
 NO_DETAILS = "no se encontraron fichas (¿cambió la web?)"
 SITE_DOWN = "la web no responde"  # inicio del aviso cuando ninguna página de inicio responde
+BLOCKED = "la web bloquea el acceso automático"  # muestra una verificación antibots en vez de los pisos
+UNREACHABLE = (SITE_DOWN, BLOCKED)  # estados con los que los pisos de la inmobiliaria no se pueden confirmar
 
 
 def unreachable_reason(fetcher, src: dict) -> str | None:
@@ -90,6 +92,8 @@ def unreachable_reason(fetcher, src: dict) -> str | None:
 def empty_error(fetcher, src: dict) -> str:
     """Mensaje cuando no salen fichas: distingue una web caída de una que ha cambiado."""
     reason = unreachable_reason(fetcher, src)
+    if reason == CHALLENGE:
+        return f"{BLOCKED} ({CHALLENGE}); se reintentará"
     if reason:
         return f"{SITE_DOWN} ({reason}); se reintentará"
     return NO_DETAILS

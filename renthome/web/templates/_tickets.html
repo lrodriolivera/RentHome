@@ -26,7 +26,7 @@
       {% if l.ai_requirements %}<p class="small muted">Piden: {{ l.ai_requirements }}</p>{% endif %}
       {% if m.fit_reason %}<p class="small muted">{{ m.fit_reason }}</p>{% endif %}
       <div class="ticket-foot">
-        <span class="muted small">{{ l.agency.name }} · visto desde {{ l.first_seen|date }}</span>{% if l.agency.site_down %} <span class="tag off" title="{{ l.agency.last_status }}">web de la inmobiliaria caída: sin confirmar</span>{% endif %}
+        <span class="muted small">{{ l.agency.name }} · visto desde {{ l.first_seen|date }}</span>{% if l.agency.site_down %} <span class="tag off" title="{{ l.agency.last_status }}">no se puede consultar la web de la inmobiliaria: sin confirmar</span>{% endif %}
         <div class="row">
           <a class="linklike small" href="/pisos/{{ l.id }}/contactar"><strong>Contactar</strong></a>
           <a class="linklike small" href="/pisos/{{ l.id }}/zona">Explorar la zona</a>

@@ -4,12 +4,23 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 from urllib.parse import urlparse
 
 import requests
 
 MAX_REDIRECTS = 5
+# pantalla de «verificando que eres humano» (Hostinger/LiteSpeed, Cloudflare…): la web bloquea el
+# acceso automático. Se respeta: no se intenta superar, se anota como fallo y se reintenta otro día.
+CHALLENGE = "verificación antibots"
+CHALLENGE_RE = re.compile(r"<title>\s*(one moment, please|just a moment|attention required|ddos-guard)|"
+                          r"please wait while your request is being verified|cf-challenge|challenge-platform", re.I)
+
+
+def is_challenge(html: str) -> bool:
+    """¿Es una pantalla de verificación antibots en vez de la página pedida? (son pequeñas)"""
+    return len(html) < 60_000 and bool(CHALLENGE_RE.search(html))
 
 log = logging.getLogger(__name__)
 
@@ -54,6 +65,10 @@ class Fetcher:
                     return None
                 if r.status_code == 200:
                     r.encoding = r.encoding if r.encoding and r.encoding.lower() != "iso-8859-1" else r.apparent_encoding
+                    if is_challenge(r.text):
+                        self.failures[url] = CHALLENGE
+                        log.warning("  %s -> %s", url, CHALLENGE)
+                        return None
                     return r.text
                 self.failures[url] = f"HTTP {r.status_code}"
                 if r.status_code in (404, 410):
@@ -126,7 +141,12 @@ class Fetcher:
                 for _ in range(4):
                     page.mouse.wheel(0, 4000)
                     page.wait_for_timeout(600)
-                return page.content()
+                html = page.content()
+                if is_challenge(html):
+                    self.failures[url] = CHALLENGE
+                    log.warning("  render %s -> %s", url, CHALLENGE)
+                    return None
+                return html
             finally:
                 page.close()
         except Exception as e:  # noqa: BLE001

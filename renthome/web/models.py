@@ -4,10 +4,10 @@ from __future__ import annotations
 import datetime as dt
 import secrets
 
-from sqlalchemy import Boolean, and_, select, Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text
+from sqlalchemy import Boolean, and_, or_, select, Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from ..crawl import SITE_DOWN
+from ..crawl import UNREACHABLE
 from .db import Base
 
 
@@ -200,8 +200,8 @@ class Agency(Base):
 
     @property
     def site_down(self) -> bool:
-        """Su web no respondió en el último rastreo: sus anuncios no se pueden comprobar."""
-        return self.last_status.startswith(SITE_DOWN)
+        """Su web no respondió (o bloqueó el acceso) en el último rastreo: sus anuncios no se pueden comprobar."""
+        return self.last_status.startswith(UNREACHABLE)
 
 
 class Listing(Base):
@@ -395,8 +395,8 @@ class UserProgram(Base):
 def visible_listing():
     """Condición SQL de un anuncio que se enseña: activo, válido y de una inmobiliaria cuya web responde.
 
-    Mientras la web de una inmobiliaria está caída sus anuncios no se pueden comprobar
+    Mientras la web de una inmobiliaria está caída o bloquea el acceso, sus anuncios no se pueden comprobar
     (pueden estar ya alquilados), así que se ocultan; vuelven solos al primer rastreo bueno.
     """
-    down = select(Agency.id).where(Agency.last_status.startswith(SITE_DOWN))
+    down = select(Agency.id).where(or_(*(Agency.last_status.startswith(prefix) for prefix in UNREACHABLE)))
     return and_(Listing.active, Listing.eligible, Listing.agency_id.not_in(down))

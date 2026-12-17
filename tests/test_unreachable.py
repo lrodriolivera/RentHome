@@ -120,7 +120,7 @@ def test_listings_of_a_down_site_are_hidden_until_it_answers(app):
     assert "Piso de la sana" in page and "Piso de la caída" not in page
     assert "Piso de la sana" in town_page and "Piso de la caída" not in town_page
     favourites = client.get("/favoritos").text  # lo guardado se conserva, con el aviso
-    assert "Piso de la caída" in favourites and "web de la inmobiliaria caída" in favourites
+    assert "Piso de la caída" in favourites and "no se puede consultar la web de la inmobiliaria" in favourites
 
     _mark_down(app, down, False)  # primer rastreo bueno: vuelven solos
     assert "Piso de la caída" in client.get("/pisos").text
@@ -136,3 +136,50 @@ def test_a_changed_site_does_not_hide_its_listings(app):
         db.commit()
     add_user(app, "ana@example.org", areas="ibiza", max_price=2000)
     assert "Piso visible" in login(app, "ana@example.org").get("/pisos").text
+
+
+CHALLENGE_PAGE = """<!DOCTYPE html><html lang="en"><head><script>setTimeout(function(){window.location.reload();}, 5000);
+</script><title>One moment, please...</title></head><body><div id="text">One moment, please...</div>
+<p>Please wait while your request is being verified...</p></body></html>"""
+
+
+class _Response:
+    def __init__(self, text: str):
+        self.status_code, self.text, self.encoding = 200, text, "utf-8"
+
+
+def test_bot_check_page_is_a_failure_not_an_empty_listing(monkeypatch):
+    from renthome.fetch import CHALLENGE, Fetcher, is_challenge
+    fetcher = Fetcher("RentHome-test", delay=0)
+    monkeypatch.setattr(fetcher, "_get_following_redirects", lambda url: _Response(CHALLENGE_PAGE))
+    assert fetcher.get(LIST_URL) is None and fetcher.failures[LIST_URL] == CHALLENGE
+    assert not is_challenge("<html><title>Pisos en alquiler</title><p>Just a moment in Ibiza</p></html>")
+
+
+def test_site_behind_a_bot_check_is_reported_as_blocking(app):
+    from renthome.crawl import BLOCKED
+    from renthome.fetch import CHALLENGE
+
+    class BlockedFetcher(DownFetcher):
+        def get(self, url, render=False):
+            self.failures[url] = CHALLENGE
+
+    fetcher = BlockedFetcher()
+    fetcher.get(LIST_URL)
+    message = empty_error(fetcher, {"start_urls": [LIST_URL]})
+    assert message.startswith(BLOCKED) and "¿cambió la web?" not in message
+
+
+def test_listings_of_a_site_that_blocks_access_are_hidden(app):
+    from renthome.web.models import visible_listing
+
+    from .conftest import add_listing
+
+    agency = add_agency(app, name="Bloqueada")
+    add_listing(app, agency, "1", title="Piso de la bloqueada")
+    with db_session(app) as db:
+        db.get(Agency, agency).last_status = "la web bloquea el acceso automático (verificación antibots); se reintentará"
+        db.commit()
+        from renthome.web.models import Listing
+        assert db.query(Listing).filter(visible_listing()).filter(Listing.agency_id == agency).count() == 0
+        assert db.get(Agency, agency).site_down
