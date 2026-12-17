@@ -283,11 +283,14 @@ def _bop_town(text: str, province: str) -> territory.Municipality | None:
     # sin cabecera reconocible: se busca en el cuerpo, quitando las menciones al propio boletín
     body = re.sub(r"(Bolet[ií]n Oficial de la )?Provincia de \w+|Diputaci[oó]n Provincial de \w+|"
                   r"Deputaci[oó]n Provincial de \w+|Principado de Asturias|\([^)]{0,40}\)", " ", text[:2000])
+    # «Cillamayor, Palencia»: tras una coma, el nombre de la provincia no es el municipio
+    body = re.sub(rf",\s*{re.escape(territory.PROVINCES[province][1])}\b", " ", body)
     return territory.detect([body], {province})
 
 
 # castellano y gallego: «arrendamiento de vivienda», «aluguer de vivenda», «vivienda municipal»…
-HOUSING_RE = re.compile(r"(arrendamiento|alquiler|arrendar|arrendamento|aluguer|alugamento) de (una |la |las |dos |tres |"
+HOUSING_RE = re.compile(r"(arrendamiento|alquiler|arrendar|arrendamento|aluguer|alugamento|alugueiro) (social )?d[eao] "
+                        r"(una |la |las |dos |tres |"
                         r"unha |a |as )?vivi?endas?|vivi?endas? (de titularidad |de propiedade? )?municipal|"
                         r"vivi?endas? (de promocion publica |sociales? |protexidas? |protegidas? )?en regimen de "
                         r"(arrendamiento|alquiler|arrendamento|aluguer)|"
@@ -295,8 +298,10 @@ HOUSING_RE = re.compile(r"(arrendamiento|alquiler|arrendar|arrendamento|aluguer|
                         r"\b(clase|uso|destino)\s*:?\s*(de |a )?vivienda\b")
 OTHER_BODY_RE = re.compile(r"diputacion|deputacion|administracion del estado|ministerio|junta de|xunta de|"
                            r"comunidad autonoma|confederacion|consejeria|conselleria")
-UNTIL_RE = re.compile(r"(?:hasta|ata) (?:las [\d:.h ]+ del |el (?:día )?|o (?:día )?)?(\d{1,2} de \w+ de \d{4})", re.I)
+UNTIL_RE = re.compile(r"\b(?:hasta|ata) (?:las [\d:.h ]+ del |el (?:día )?|o (?:día )?)?(\d{1,2} de \w+ de \d{4})", re.I)
 TERM_RE = re.compile(r"(?:plazo|prazo) de (\w+|\d+) d[ií]as (h[aá]biles|naturais|naturales)", re.I)
+MONTH_TERM_RE = re.compile(r"(?:plazo|prazo) (?:de |d')?(d?un|dous|dos|tres|\d+) mes(?:es)?\b", re.I)
+MONTH_WORDS = {"un": 1, "dun": 1, "dos": 2, "dous": 2, "tres": 3}
 TERM_WORDS = {"cinco": 5, "siete": 7, "sete": 7, "diez": 10, "dez": 10, "quince": 15, "veinte": 20, "vinte": 20,
               "treinta": 30, "trinta": 30}
 # anuncios normativos (ordenanzas, reglamentos) frente a convocatorias para pedir una vivienda
@@ -307,11 +312,23 @@ RENT_RE = re.compile(r"(\d[\d.]*(?:,\d+)?)\s*(?:€|euros)\s*(?:\(?\s*(?:IVA [^)
                      r"(anuales|anuais|al año|ao ano|mensuales|mensuais|al mes|ao mes|/mes)", re.I)
 
 
+def _add_months(day: dt.date, months: int) -> dt.date:
+    """«Plazo de un mes» desde el 8 de septiembre: hasta el 8 de octubre (o el último día de ese mes)."""
+    month = day.month - 1 + months
+    year, month = day.year + month // 12, month % 12 + 1
+    last = (dt.date(year + month // 12, month % 12 + 1, 1) - dt.timedelta(days=1)).day
+    return dt.date(year, month, min(day.day, last))
+
+
 def _deadline(flat: str, published: dt.date | None) -> tuple[dt.date | None, bool]:
     """(fecha límite, aproximada). Una fecha explícita manda; si no, «plazo de N días» desde la publicación."""
     until = UNTIL_RE.search(flat)
     if until:
         return _spanish_date(until.group(1)), False
+    months = MONTH_TERM_RE.search(flat)
+    if months and published:
+        amount = int(months.group(1)) if months.group(1).isdigit() else MONTH_WORDS[months.group(1).lower()]
+        return _add_months(published, amount), True
     term = TERM_RE.search(flat)
     if not (term and published):
         return None, False

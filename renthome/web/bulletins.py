@@ -25,6 +25,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from ..parse import norm
+
 log = logging.getLogger("renthome.opportunities")
 TIMEOUT = 30
 PAUSE_SECONDS = 1.0       # entre peticiones al mismo boletín: son webs pequeñas de diputaciones
@@ -67,7 +69,7 @@ class Bulletin:
 TITLE_HOUSING_RE = re.compile(r"vivi?endas?|inquilin", re.I)
 TITLE_ACTION_RE = re.compile(r"arrend|alquil|alug|inquilin|adjudic|selecci|concurso|subasta|licita", re.I)
 # normas, no ofertas: regulan el alquiler municipal pero no abren plazo para pedir una vivienda
-TITLE_REGULATION_RE = re.compile(r"^adjudicaci|delegaci|ordenanza|reglamento|regulamento|aprobaci[oó]n (inicial|definitiva)|"
+TITLE_REGULATION_RE = re.compile(r"^adjudicaci|delegaci|\b(axudas?|ayudas?)\b|ordenanza|reglamento|regulamento|aprobaci[oó]n (inicial|definitiva)|"
                                  r"compra-?venta|enajenaci|subvenci|listado|lista (provisional|definitiva)|"
                                  r"admitid|excluid|baremad", re.I)
 
@@ -106,6 +108,20 @@ def pdf_text(data: bytes) -> str:
     from pypdf import PdfReader  # import tardío: solo lo usan los boletines
     reader = PdfReader(io.BytesIO(data))
     return "\n".join(page.extract_text() or "" for page in reader.pages[:MAX_PDF_PAGES])
+
+
+def pdf_pages(data: bytes, first: int, last: int) -> str:
+    """Texto de las páginas first..last (contadas desde 1) de un PDF grande: el boletín entero del día."""
+    from pypdf import PdfReader
+    pages = PdfReader(io.BytesIO(data)).pages
+    return "\n".join(pages[i].extract_text() or "" for i in range(max(first, 1) - 1, min(last, len(pages))))
+
+
+def issuer_header(entity: str) -> str:
+    """Cabecera en mayúsculas con quien publica; a un nombre suelto de municipio se le antepone «AYUNTAMIENTO DE»."""
+    entity = " ".join(entity.split()).rstrip(".")
+    bodies = r"ayuntamiento|concello|junta|entidad|mancomunidad|comarca|diputacion|deputacion|xunta|consorcio|ministerio"
+    return (entity if re.search(bodies, norm(entity)) else f"AYUNTAMIENTO DE {entity}").upper()
 
 
 def html_text(html: str) -> str:
@@ -752,5 +768,107 @@ class Cuenca(Bulletin):
         return dated(f"{organism.upper()}\n{pdf_text(data)}", notice.published)
 
 
+# ---------- Lugo ----------
+
+class Lugo(Bulletin):
+    """Drupal de la Deputación. El buscador filtra boletines por el texto de su sumario (sin fechas, del más
+    reciente al más antiguo). El sumario de cada boletín da entidad, título, página y registro de cada
+    anuncio; el texto está en el PDF del día, en gallego, y cada anuncio acaba en «R. 1238»."""
+    province, name = "27", "BOP de Lugo"
+    base = "https://www.deputacionlugo.gal"
+    search_url = base + "/gl/boletin-oficial-da-provincia-de-lugo/bop-por-contenido"
+    words = ("vivenda", "vivienda")
+    max_pages = 10
+    row_re = re.compile(r'<a href="(/gl/node/\d+)" hreflang="gl">BOP DE (\d\d)/(\d\d)/(\d{4})</a>')
+    item_re = re.compile(r"<strong>([^<]+)</strong>|"
+                         r'<a href="(/sites/deputacionlugo\.org/files/inline-files/[^"#]+\.pdf)#page=(\d+)">'
+                         r"([^<]*?)\(P[ÁA]X\. \d+, R\. (\d+)\)</a>")
+    register_re = re.compile(r"\bR\. (\d+)\b")
+
+    def _bulletins(self, session, word: str, since: dt.date, until: dt.date) -> dict[str, dt.date]:
+        found: dict[str, dt.date] = {}
+        for page in range(self.max_pages):
+            html = get(session, self.search_url, params={"field_ail_bop_contenido_value": word, "page": page}).text
+            pause()
+            rows = self.row_re.findall(html)
+            for path, day, month, year in rows:
+                published = dt.date(int(year), int(month), int(day))
+                if since <= published <= until:
+                    found[path] = published
+            if not rows or min(dt.date(int(y), int(m), int(d)) for _, d, m, y in rows) < since:
+                break
+        return found
+
+    def find(self, session, since, until):
+        bulletins: dict[str, dt.date] = {}
+        for word in self.words:
+            bulletins |= self._bulletins(session, word, since, until)
+        notices = []
+        for path, published in sorted(bulletins.items(), key=lambda item: item[1], reverse=True):
+            html = get(session, self.base + path).text
+            pause()
+            entity = ""
+            for heading, pdf, page, title, register in self.item_re.findall(html):
+                if heading:
+                    entity = " ".join(htmllib.unescape(heading).split())
+                    continue
+                notices.append(Notice(key=f"{self.key_prefix}{published:%Y%m%d}-{register}",
+                                      url=f"{self.base}{pdf}#page={page}", published=published,
+                                      document_url=self.base + pdf,
+                                      title=f"{' '.join(htmllib.unescape(title).split())} ({entity})"[:300]))
+        return unique(notices)
+
+    def text(self, session, notice):
+        page = int(notice.url.rsplit("#page=", 1)[1])
+        register = notice.key.rsplit("-", 1)[1]
+        text = pdf_pages(get(session, notice.document_url).content, page - 1, page + 2)
+        pause()
+        ends = list(self.register_re.finditer(text))
+        mine = next((i for i, m in enumerate(ends) if m.group(1) == register), None)
+        if mine is not None:
+            start = ends[mine - 1].end() if mine > 0 else 0
+            text = text[start:ends[mine].start()]
+        entity = notice.title.rsplit("(", 1)[-1].rstrip(")")
+        return dated(f"{issuer_header(entity).replace('AYUNTAMIENTO', 'CONCELLO')}\n{text}", notice.published)
+
+
+# ---------- Jaén ----------
+
+class Jaen(Bulletin):
+    """Su robots.txt veta las páginas de anuncio y el buscador lleva a ellas: se lee el sumario de cada día
+    laborable (entidad, título y PDF de cada edicto)."""
+    province, name = "23", "BOP de Jaén"
+    base = "https://bop.dipujaen.es"
+    item_re = re.compile(r"<p class='subseccion'>(.*?)</p>|<p class='edicto'>(.*?)</p>\s*<p[^>]*>\s*"
+                         r"<a\s+href='(https://bop\.dipujaen\.es/descargarws\.dip\?[^']*?numeroEdicto=(\d+)[^']*)'",
+                         re.S)
+
+    def find(self, session, since, until):
+        notices = []
+        for day in weekdays(since, until):
+            try:
+                response = get(session, f"{self.base}/bop/{day:%d-%m-%Y}")
+            except requests.HTTPError as exc:
+                if exc.response is not None and exc.response.status_code == 404:
+                    continue
+                raise
+            pause()
+            response.encoding = "iso-8859-1"
+            entity = ""
+            for heading, title, pdf, number in self.item_re.findall(response.text):
+                if heading:
+                    entity = html_text(heading)
+                    continue
+                notices.append(Notice(key=f"{self.key_prefix}{day.year}-{number}", url=htmllib.unescape(pdf),
+                                      published=day, title=f"{html_text(title)} ({entity})"[:300]))
+        return unique(notices)
+
+    def text(self, session, notice):
+        data = get(session, notice.url).content
+        pause()
+        entity = notice.title.rsplit("(", 1)[-1].rstrip(")")
+        return dated(f"{issuer_header(entity)}\n{pdf_text(data)}", notice.published)
+
+
 BULLETINS: tuple[Bulletin, ...] = (Soria(), Ourense(), Guadalajara(), Zaragoza(), Teruel(), Avila(), Salamanca(),
-                                   Zamora(), Caceres(), Huesca(), Leon(), Cuenca())
+                                   Zamora(), Caceres(), Huesca(), Leon(), Cuenca(), Lugo(), Jaen())

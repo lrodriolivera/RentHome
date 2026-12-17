@@ -309,4 +309,82 @@ def test_awards_and_delegations_are_not_offers():
     for title in ("Adjudicación del arrendamiento de 7 viviendas (Ayuntamiento de Jaca)",
                   "Delegación especial de competencias para el arrendamiento de vivienda municipal (Ayuntamiento de Ansó)"):
         assert not promising(Notice(key="k", url="u", title=title))
+    assert not promising(Notice(key="k", url="u", title="Bases de axudas para o alugamento de vivenda (Lugo)"))
     assert promising(Notice(key="k", url="u", title="Convocatoria por adjudicación directa del arrendamiento de vivienda"))
+
+
+def test_lugo_cuts_the_notice_between_register_marks(monkeypatch):
+    from renthome.web import bulletins
+    pages = """Lugo, 10 de decembro de 2026.- A alcaldesa.
+R. 3442
+RIOTORTO
+Anuncio
+Bases para a selección de arrendatario en réxime de alugueiro social da vivenda sita en O Pontigo.
+R. 1238
+XOVE
+Anuncio
+Aprobación do orzamento."""
+    monkeypatch.setattr(bulletins, "get", lambda session, url, **kw: _Page(200, "pdf"))
+    monkeypatch.setattr(bulletins, "pause", lambda *a: None)
+    monkeypatch.setattr(bulletins, "pdf_pages", lambda data, first, last: pages)
+    notice = Notice(key="bop27:20260516-1238", url="https://lugo.test/16-05-2026.pdf#page=9",
+                    published=dt.date(2026, 5, 16), document_url="https://lugo.test/16-05-2026.pdf",
+                    title="BASES REGULADORAS ... VIVENDA SITA EN O PONTIGO (RIOTORTO)")
+    text = bulletins.Lugo().text(None, notice)
+    assert text.splitlines()[1] == "CONCELLO DE RIOTORTO"
+    assert "O Pontigo" in text and "R. 3442" not in text and "XOVE" not in text and "alcaldesa" not in text
+
+
+def test_jaen_reads_entity_title_and_pdf_from_the_daily_summary(monkeypatch):
+    from renthome.web import bulletins
+    page = ("<p class='subseccion'>AYUNTAMIENTO DE CÁRCHELES</p><article><p class='edicto'>Licitación del arrendamiento "
+            "de vivienda municipal.</p><p style='text-align: center'><a href='https://bop.dipujaen.es/descargarws.dip?"
+            "fechaBoletin=2026-12-16&numeroEdicto=5860&boletinSuplemento=0&ejercicioBop=2026&tipo=bop' class='enlace'>"
+            "Edicto</a></p></article>")
+
+    def fake_get(session, url, **kw):
+        return _Page(200, page) if url.endswith("16-12-2026") else _Page(404)
+
+    monkeypatch.setattr(bulletins, "get", fake_get)
+    monkeypatch.setattr(bulletins, "pause", lambda *a: None)
+    notices = bulletins.Jaen().find(None, dt.date(2026, 12, 15), dt.date(2026, 12, 16))
+    assert [n.key for n in notices] == ["bop23:2026-5860"]
+    assert notices[0].title == "Licitación del arrendamiento de vivienda municipal. (AYUNTAMIENTO DE CÁRCHELES)"
+    assert "numeroEdicto=5860" in notices[0].url and notices[0].published == dt.date(2026, 12, 16)
+
+
+def test_issuer_header_names_the_town_hall_only_when_missing():
+    from renthome.web.bulletins import issuer_header
+    assert issuer_header("Riotorto") == "AYUNTAMIENTO DE RIOTORTO"
+    assert issuer_header("Junta Vecinal de Solle.") == "JUNTA VECINAL DE SOLLE"
+    assert issuer_header("DEPUTACIÓN PROVINCIAL") == "DEPUTACIÓN PROVINCIAL"
+
+
+def test_galician_social_rent_of_a_house_counts_as_housing():
+    text = """Publicado el 8 de septiembre de 2026
+CONCELLO DE RIOTORTO
+RIOTORTO
+Anuncio
+Aprobáronse as bases reguladoras da selección de arrendatario e réxime de alugueiro social da vivenda situada
+en Santa Marta. Prazo de presentación de instancias: un mes."""
+    program = sources.bop_program(text, "https://lugo.test/p", dt.date(2026, 9, 8), TODAY, "27", "BOP de Lugo")
+    assert program is not None and program["name"].endswith("Riotorto")
+
+
+def test_galician_date_word_is_not_a_deadline_and_one_month_terms_count():
+    flat = ("Pola Xunta de Goberno Local en data 27 de agosto de 2026 aprobáronse as bases. "
+            "Prazo de presentación de instancias: no prazo DUN MES, contado a partir do seguinte á publicación.")
+    deadline, approx = sources._deadline(flat, dt.date(2026, 9, 8))
+    assert (deadline, approx) == (dt.date(2026, 10, 8), True)
+    assert sources._deadline("en el plazo de un mes desde la publicación", dt.date(2026, 1, 31)) == (dt.date(2026, 2, 28), True)
+    assert sources._deadline("plazo de dos meses", dt.date(2026, 11, 30)) == (dt.date(2027, 1, 30), True)
+
+
+def test_province_name_after_a_comma_is_not_the_town():
+    text = """Publicado el 20 de noviembre de 2026
+Entidades Locales Menores
+ANUNCIO
+Se convoca la adjudicación del arrendamiento de vivienda en la casa de concejo.
+Calle Adrián González s/n, CP34829 Cillamayor, Palencia."""
+    program = sources.bop_program(text, "https://pal.test/b", dt.date(2026, 11, 20), TODAY, "34", "BOP de Palencia")
+    assert program is not None and not program["municipality"]
