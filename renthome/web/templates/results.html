@@ -11,7 +11,7 @@
 {% if not summary %}
   <p class="empty">Todavía no has dicho dónde buscas. <a href="/busqueda">Cuéntanos qué vivienda quieres</a> y aquí verás los anuncios que encajan.</p>
 {% else %}
-<section class="searchbar" id="rastreo" data-areas="{{ criteria.areas }}" data-pending="{{ status.pending }}">
+<section class="searchbar" id="rastreo" data-areas="{{ areas_param }}" data-pending="{{ status.pending }}">
   <div class="stack-sm">
     {% if status.pending %}
       <strong>Buscando en las inmobiliarias… <span class="num" id="rastreo-pendientes">{{ status.pending }}</span> por revisar</strong>
@@ -28,6 +28,7 @@
     <form method="post" action="/pisos/actualizar">{{ csrf() }}{% if saved %}<input type="hidden" name="b" value="{{ saved.id }}">{% endif %}
       <button class="btn" type="submit"{% if status.pending or not status.can_refresh %} disabled{% endif %}>{{ "Buscando…" if status.pending else ("Al día" if not status.can_refresh else "Buscar ahora") }}</button></form>
     {% if not saved %}<a class="btn btn-ghost" href="/busquedas/nueva">Guardar como búsqueda</a>{% endif %}
+    <form method="post" action="/busquedas/nacional">{{ csrf() }}<button class="btn btn-ghost" type="submit" title="Crea una búsqueda en toda España con el presupuesto y las habitaciones que salen de tu perfil">Toda España a mi medida</button></form>
     {% if whatsapp_enabled and user.is_admin and matches %}
     <details class="confirm wa-send" id="whatsapp">
       <summary class="btn btn-ghost">Enviar por WhatsApp</summary>

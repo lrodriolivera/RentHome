@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, flashes with context %}
+{% block title %}Contactar · {{ listing.title|truncate(50) }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow"><a href="/pisos">Pisos</a> · {{ agency.name }}</p>
+  <h1>{{ listing.title or "Anuncio" }}</h1>
+  <div class="tags">
+    {% if listing.price %}<span class="tag">{{ listing.price|money }} al mes</span>{% endif %}
+    {% if listing.bedrooms is not none %}<span class="tag">{{ listing.bedrooms }} hab.</span>{% endif %}
+    {% if town %}<a class="tag" href="/municipios/{{ town.code }}">{{ town.label }} · {{ town.population|thousands }} hab.</a>{% elif listing.place %}<span class="tag">{{ listing.place }}</span>{% endif %}
+    {% if not listing.active %}<span class="tag warn">ya no aparece en la web</span>{% endif %}
+  </div>
+</header>
+{{ flashes() }}
+{% if not has_draft %}<p class="muted small">Mensaje redactado a partir de tu perfil. Si prefieres uno escrito por la IA, guarda el piso y usa «Preparar mensaje».</p>{% endif %}
+{% set mark_action = "/pisos/" ~ listing.id ~ "/contactado" %}{% set mark_next = "" %}{% set contacted = state and state.contacted_at %}
+{% include "_contact.html" %}
+{% if agency.website %}<p class="muted small">Inmobiliaria: <a href="{{ agency.website }}" target="_blank" rel="noopener noreferrer">{{ agency.name }}</a>{% if agency.town %} ({{ agency.town }}){% endif %}.</p>{% endif %}
+{% endblock %}

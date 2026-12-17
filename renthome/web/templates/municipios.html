@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_macros.html" import flashes with context %}
+{% block title %}Municipios{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow">Buscar por ayuntamiento</p>
+  <h1>Los 8.132 municipios de España, <em>con lo que ofrece cada uno.</em></h1>
+  <p>Filtra por comunidad, provincia o tamaño y mira qué pisos, viviendas municipales y ayudas hay en cada pueblo.</p>
+</header>
+{{ flashes() }}
+<form class="panel filters" method="get" action="/municipios">
+  <div class="fields">
+    <div class="field"><label for="m-q">Nombre</label><input id="m-q" name="q" type="search" value="{{ query }}" placeholder="Allepuz, Cangas…"></div>
+    <div class="field"><label for="m-comunidad">Comunidad</label>
+      <select id="m-comunidad" name="comunidad"><option value="">Todas</option>{% for k, v in catalog.REGIONS.items()|sort(attribute=1) %}<option value="{{ k }}"{% if region == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="m-provincia">Provincia</label>
+      <select id="m-provincia" name="provincia"><option value="">Todas</option>{% for code, p in provinces.items()|sort(attribute="1.1") %}<option value="{{ code }}"{% if province == code %} selected{% endif %}>{{ "Barcelona" if code == "08" else p[1] }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="m-hab">Tamaño</label>
+      <select id="m-hab" name="habitantes">{% for k, v in catalog.POPULATION_LIMITS.items() %}<option value="{{ k }}"{% if limit == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="field wide"><label class="check"><input type="checkbox" name="con_oferta" value="1"{% if with_offers %} checked{% endif %}><span>Solo los que tienen pisos u oportunidades ahora</span></label></div>
+  </div>
+  <div class="row"><button class="btn" type="submit">Buscar</button></div>
+</form>
+
+{% if searched %}
+  {% if rows %}
+  <p class="muted small">{{ total }} municipios{% if total > rows|length %}; se muestran los {{ rows|length }} con más actividad{% endif %}.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Municipio</th><th>Provincia</th><th class="num">Habitantes</th><th class="num">Pisos</th><th class="num">Oportunidades</th></tr></thead>
+    <tbody>{% for town, listings, offers in rows %}
+      <tr><td><a href="/municipios/{{ town.code }}">{{ town.name }}</a></td><td>{{ town.province_name }}</td>
+        <td class="num">{{ town.population|thousands }}</td><td class="num">{{ listings or "" }}</td><td class="num">{{ offers or "" }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="empty">Ningún municipio con esos filtros.</p>{% endif %}
+{% else %}
+  <section class="stack">
+    <h2>Pueblos con algo ahora mismo</h2>
+    {% if highlights %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Municipio</th><th>Provincia</th><th class="num">Habitantes</th><th class="num">Pisos</th><th class="num">Oportunidades</th></tr></thead>
+      <tbody>{% for town, listings, offers in highlights %}
+        <tr><td><a href="/municipios/{{ town.code }}">{{ town.name }}</a></td><td>{{ town.province_name }}</td>
+          <td class="num">{{ town.population|thousands }}</td><td class="num">{{ listings or "" }}</td><td class="num">{{ offers or "" }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="empty">Todavía no hay anuncios ni ofertas con municipio identificado.</p>{% endif %}
+  </section>
+{% endif %}
+<p class="muted small">Población: padrón municipal del INE a 1 de enero de 2026.</p>
+{% endblock %}

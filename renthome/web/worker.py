@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from ..fetch import Fetcher
 from ..netguard import is_public_url
-from . import ai_listings, catalog, discovery
+from . import ai_listings, discovery, rural
 from .agency_finder import AgencyFinder
 from .ai import LLM
 from .crawl_service import CrawlResult, crawl_agency
@@ -28,6 +28,8 @@ SCHEDULER_INTERVAL_SECONDS = 30 * 60
 MAX_CONSECUTIVE_FAILURES = 5  # tras tantos fallos seguidos, el rastreo automático la deja en paz
 DISCOVERY_INTERVAL_DAYS = 7
 DISCOVERY_STATE_KEY = "last_discovery"
+OPPORTUNITIES_INTERVAL_DAYS = 7
+OPPORTUNITIES_STATE_KEY = "last_opportunities"
 AI_BATCH_PER_JOB = 40
 
 
@@ -46,11 +48,13 @@ def pending_agency_ids(db: Session) -> set[int]:
 
 class CrawlWorker:
     def __init__(self, factory: sessionmaker[Session], llm: LLM | None = None,
-                 on_idle: Callable[[], None] | None = None) -> None:
+                 on_idle: Callable[[], None] | None = None,
+                 notify_programs: Callable[[], None] | None = None) -> None:
         self._factory = factory
         self.llm = llm
         self.finder = AgencyFinder.from_env(factory)   # de dónde salen las webs de inmobiliarias nuevas
         self._on_idle = on_idle       # se llama al vaciarse la cola tras rastrear (p. ej. enviar avisos)
+        self._notify_programs = notify_programs  # tras la revisión semanal de oportunidades
         self._crawled_since_idle = False
         # elementos: ("crawl", id de trabajo) | ("discover", zonas) | ("analyse", (url, zona, ciudad))
         #            | ("discover_town", id de TownSearch)
@@ -72,7 +76,14 @@ class CrawlWorker:
         return len(job_ids)
 
     def request_discovery(self, areas: list[str] | None = None) -> None:
-        self._queue.put(("discover", areas or list(catalog.AREAS)))
+        if not areas:  # solo las zonas donde alguien busca: no tiene sentido recorrer 57 provincias cada semana
+            with self._factory() as db:
+                areas = sorted(rural.wanted_areas(db)) or list(rural.DEFAULT_DISCOVERY_AREAS)
+        self._queue.put(("discover", areas))
+
+    def request_opportunities(self) -> None:
+        """Revisión semanal de convocatorias y viviendas municipales (o al pulsarlo el administrador)."""
+        self._queue.put(("opportunities", None))
 
     def request_analysis(self, url: str, area: str, town: str = "") -> None:
         self._queue.put(("analyse", (url, area, town)))
@@ -122,6 +133,7 @@ class CrawlWorker:
                 if queued:
                     log.info("Rastreo automático: %d inmobiliarias en cola", queued)
                 self._maybe_discover()
+                self._maybe_refresh_opportunities()
             except Exception:
                 log.exception("Fallo en el planificador de rastreos")
             if self._stop.wait(SCHEDULER_INTERVAL_SECONDS):
@@ -142,6 +154,24 @@ class CrawlWorker:
             state.value = utcnow().isoformat()
             db.commit()
         self.request_discovery()
+
+    def _due(self, key: str, days: int) -> bool:
+        """True (y apunta la fecha) si la tarea semanal `key` toca ya."""
+        with self._factory() as db:
+            state = db.get(AppState, key)
+            last = dt.datetime.fromisoformat(state.value) if state and state.value else None
+            if last and utcnow() - last < dt.timedelta(days=days):
+                return False
+            if state is None:
+                state = AppState(key=key)
+                db.add(state)
+            state.value = utcnow().isoformat()
+            db.commit()
+        return True
+
+    def _maybe_refresh_opportunities(self) -> None:
+        if self._due(OPPORTUNITIES_STATE_KEY, OPPORTUNITIES_INTERVAL_DAYS):
+            self.request_opportunities()
 
     def _run(self) -> None:
         fetcher: Fetcher | None = None
@@ -173,6 +203,8 @@ class CrawlWorker:
                     log.info("Descubrimiento terminado: %d candidatas viables", found)
                 elif kind == "discover_town":
                     self._discover_town(int(payload), fetcher)  # type: ignore[arg-type]
+                elif kind == "opportunities":
+                    rural.weekly_refresh(self._factory, self._notify_programs)
                 elif kind == "analyse" and self.llm is not None:
                     self._analyse(payload, fetcher)  # type: ignore[arg-type]
             except Exception:

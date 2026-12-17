@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, flashes with context %}
+{% block title %}{{ program.name|truncate(60) }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow"><a href="/pueblos">Vivir en un pueblo</a> · {{ catalog.PROGRAM_KINDS[program.kind] }} · {{ catalog.PROGRAM_LEVELS[program.level] }}</p>
+  <h1>{{ program.name }}</h1>
+  <div class="tags">
+    <span class="tag {{ 'ok' if program.status in ('abierto', 'vigente') else ('warn' if program.status == 'no_verificado' else '') }}">{{ catalog.PROGRAM_STATUS[program.status] }}{% if program.deadline %} · {{ "hasta" if program.status == "abierto" else "cerró" }} el {{ program.deadline.strftime("%d/%m/%Y") }}{% endif %}</span>
+    {% if town %}<a class="tag" href="/municipios/{{ town.code }}">{{ town.label }} · {{ town.population|thousands }} hab.</a>
+    {% elif program.region %}<span class="tag">{{ catalog.REGIONS[program.region] }}</span>{% else %}<span class="tag">Toda España</span>{% endif %}
+    <span class="tag">{{ catalog.NEWCOMER[program.newcomer_ok] }}</span>
+  </div>
+</header>
+{{ flashes() }}
+
+<section class="panel stack">
+  {% if not ok %}<p class="notice error">Según tu perfil no cumples algún requisito: {{ warnings|join(", ") }}.</p>
+  {% elif warnings %}<p class="notice">A tener en cuenta: {{ warnings|join("; ") }}.</p>{% endif %}
+  {% if good %}<p class="small">A tu favor: {{ good|join(", ") }}.</p>{% endif %}
+  {% if program.summary %}<p>{{ program.summary }}</p>{% endif %}
+  <dl class="facts">
+    {% if program.promoter %}<dt>Lo ofrece</dt><dd>{{ program.promoter }}</dd>{% endif %}
+    {% if program.aid %}<dt>Ayuda o renta</dt><dd>{{ program.aid }}</dd>{% endif %}
+    {% if program.housing %}<dt>Vivienda</dt><dd>{{ program.housing }}</dd>{% endif %}
+    {% if program.employment %}<dt>Empleo</dt><dd>{{ program.employment }}</dd>{% endif %}
+    {% if program.requirements %}<dt>Requisitos</dt><dd>{{ program.requirements }}</dd>{% endif %}
+    {% if program.max_age %}<dt>Edad</dt><dd>hasta {{ program.max_age }} años</dd>{% endif %}
+    {% if program.max_population %}<dt>Municipios</dt><dd>de hasta {{ program.max_population|thousands }} habitantes</dd>{% endif %}
+    {% if program.opens %}<dt>Publicado o abre</dt><dd>{{ program.opens.strftime("%d/%m/%Y") }}</dd>{% endif %}
+    <dt>Fuente</dt><dd>{% if program.url %}<a href="{{ program.url }}" target="_blank" rel="noopener noreferrer">{{ program.source or "ver la fuente" }}</a>{% else %}{{ program.source }}{% endif %}</dd>
+    <dt>Comprobado</dt><dd>{{ program.verified_at.strftime("%d/%m/%Y") if program.verified_at else "—" }}{% if program.origin != "seed" and not program.reviewed %} · detectada automáticamente: confirma los datos en la fuente{% endif %}</dd>
+  </dl>
+  <div class="row">
+    <form method="post" action="/pueblos/{{ program.id }}/estado">{{ csrf() }}<input type="hidden" name="next" value="{{ back }}">
+      <input type="hidden" name="state" value="{{ 'none' if state and state.state == 'saved' else 'saved' }}">
+      <button class="chip-btn {{ 'on' if state and state.state == 'saved' else '' }}" type="submit">{{ "★ Guardada" if state and state.state == "saved" else "☆ Guardar" }}</button></form>
+    {% if town %}<a class="linklike small" href="/municipios/{{ town.code }}">Todo sobre {{ town.name }} →</a>{% endif %}
+  </div>
+</section>
+
+{% set mark_action = "/pueblos/" ~ program.id ~ "/estado" %}{% set mark_next = back %}{% set contacted = state and state.contacted_at %}
+{% include "_contact.html" %}
+
+{% if nearby %}
+<section class="stack">
+  <h2>Pisos en alquiler en {{ town.name }}</h2>
+  <ul class="plain">{% for l in nearby %}<li><a href="/pisos/{{ l.id }}/contactar">{{ l.title }}</a> · {{ l.price|money if l.price else "precio a consultar" }} · {{ l.agency.name }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

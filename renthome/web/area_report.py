@@ -22,7 +22,7 @@ from ..parse import norm
 from . import catalog
 from .ai import LLM, LLMUnavailable, as_text, interactive
 from .area_sources import CATEGORIES, AreaSources, Location, SourceError
-from .criteria import area_keys
+from .criteria import search_areas
 from .models import AreaReport, Listing, SavedSearch, SearchPreference, User, utcnow
 
 log = logging.getLogger("renthome.area")
@@ -224,7 +224,8 @@ def wanted_areas(db: Session) -> set[str]:
         rows = db.scalars(select(model).join(User, User.id == model.user_id)
                           .where(User.is_active, model.wanted_services.is_not(None), model.wanted_services != ""))
         for criteria in rows:
-            areas.update(area_keys(criteria))
+            covered = search_areas(criteria)
+            areas.update(catalog.AREAS if covered is None else covered)
     return areas
 
 

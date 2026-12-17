@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, flashes with context %}
+{% block title %}Oportunidades · administración{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow">Administración</p>
+  <h1>Oportunidades en pueblos</h1>
+  <p>Semilla verificada: {{ totals.get("seed", 0) }} · BDNS: {{ totals.get("bdns", 0) }} · BOP: {{ totals.get("bop", 0) }}.
+    {% if last_run %}Última revisión automática: {{ last_run }} (UTC). Se repite cada semana.{% endif %}</p>
+</header>
+{{ flashes() }}
+<div class="row">
+  <form method="post" action="/admin/oportunidades/revisar">{{ csrf() }}<button class="btn" type="submit">Revisar fuentes ahora</button></form>
+  <form class="row" method="get" action="/admin/oportunidades">
+    <select name="origen" aria-label="Origen"><option value="">Todos los orígenes</option>{% for k in ("seed", "bdns", "bop") %}<option value="{{ k }}"{% if origin == k %} selected{% endif %}>{{ k }}</option>{% endfor %}</select>
+    <select name="estado" aria-label="Estado"><option value="">Todos los estados</option>{% for k, v in catalog.PROGRAM_STATUS.items() %}<option value="{{ k }}"{% if status == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    <button class="btn btn-ghost" type="submit">Filtrar</button></form>
+</div>
+<div class="table-wrap"><table>
+  <thead><tr><th>Oportunidad</th><th>Origen</th><th>Plazo</th><th>Estado y empadronamiento</th></tr></thead>
+  <tbody>{% for p in rows %}
+    <tr><td><a href="/pueblos/{{ p.id }}">{{ p.name|truncate(90) }}</a><br><span class="muted small">{{ (territory.get(p.municipality).label if p.municipality else (catalog.REGIONS.get(p.region) or "Toda España")) }} · {{ p.first_seen|date }}{% if p.reviewed %} · revisada{% endif %}</span></td>
+      <td>{{ p.origin }}</td><td>{{ p.deadline.strftime("%d/%m/%Y") if p.deadline else "—" }}</td>
+      <td><form class="row" method="post" action="/admin/oportunidades/{{ p.id }}">{{ csrf() }}<input type="hidden" name="next" value="/admin/oportunidades?origen={{ origin }}&estado={{ status }}">
+        <select name="status" aria-label="Estado">{% for k, v in catalog.PROGRAM_STATUS.items() %}<option value="{{ k }}"{% if p.status == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+        <select name="newcomer_ok" aria-label="Recién llegados">{% for k, v in catalog.NEWCOMER.items() %}<option value="{{ k }}"{% if p.newcomer_ok == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+        <button class="btn btn-sm btn-ghost" type="submit">Guardar</button></form></td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

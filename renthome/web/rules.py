@@ -31,3 +31,8 @@ BASE_CRITERIA = {
     "unknown_price_max_bedrooms": UNKNOWN_PRICE_MAX_BEDROOMS,
     "luxury_words": LUXURY_WORDS,
 }
+# Inmobiliarias de pueblos (fuera de las islas y Barcelona): sin lista de lugares lejanos (trabajan en
+# toda su comarca) y con alquileres que pueden rondar los 100 €
+# En los pueblos casi no hay alquiler turístico: un anuncio que no habla de temporada suele ser anual,
+# así que se acepta con el aviso de confirmarlo (en las islas se descarta)
+RURAL_CRITERIA = {**BASE_CRITERIA, "exclude_places": [], "min_price": 90, "accept_unknown_term": True}

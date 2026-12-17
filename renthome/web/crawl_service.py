@@ -16,9 +16,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from ..crawl import discover
 from ..filters import effective_price, evaluate
 from ..parse import extract_with_text
-from . import features, geo
+from . import contact, features, geo, territory
 from .models import Agency, Listing, utcnow
-from .rules import BASE_CRITERIA
+from .rules import BASE_CRITERIA, RURAL_CRITERIA
 
 log = logging.getLogger("renthome.crawl")
 DETAIL_REFRESH_DAYS = 3
@@ -58,9 +58,19 @@ def build_fields(html: str, url: str, agency_name: str, areas: list[str], long_t
     data = item.to_dict()
     if badge:
         data["status"] = badge
-    eligible, notes, _score = evaluate(data, BASE_CRITERIA, long_term_section)
+    legacy = bool(areas) and set(areas) <= set(territory.LEGACY_AREAS)
+    eligible, notes, _score = evaluate(data, BASE_CRITERIA if legacy else RURAL_CRITERIA, long_term_section)
     slug = url.rstrip("/").rsplit("/", 1)[-1].replace("-", " ")
-    area, place = geo.detect([data["title"], slug, text[:1500]], areas)
+    texts = [data["title"], slug, text[:1500]]
+    provinces = {territory.province_of_area(a) for a in areas} - {""}
+    town = territory.detect(texts, provinces or None)
+    if legacy:
+        area, place = geo.detect(texts, areas)
+    elif town is not None:
+        area, place = town.area, town.name
+    else:
+        area, place = (areas[0] if areas else ""), ""
+    phone, email = contact.extract(html, url)
     found = features.detect(data["title"], text)
     return {
         "title": data["title"][:200], "price": effective_price(data), "bedrooms": data["bedrooms"],
@@ -69,6 +79,7 @@ def build_fields(html: str, url: str, agency_name: str, areas: list[str], long_t
         "notes": "; ".join(notes)[:300], "furnished": found.furnished, "pets": found.pets,
         "has_parking": found.has_parking, "has_elevator": found.has_elevator, "has_terrace": found.has_terrace,
         "image": (data.get("image") or "")[:500], "snippet": data["snippet"][:600], "text": text[:TEXT_LIMIT],
+        "municipality": town.code if town else None, "contact_phone": phone, "contact_email": email,
     }
 
 

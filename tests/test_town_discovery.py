@@ -155,7 +155,7 @@ def test_admin_queues_town_search_and_sees_it_listed(app, admin):
 
 def test_town_search_rejects_bad_input_and_duplicates(app, admin):
     assert "Buscando" not in search_town(admin, town="https://evil.test").text
-    assert "Buscando" not in search_town(admin, area="madrid").text
+    assert "Buscando" not in search_town(admin, area="atlantida").text
     search_town(admin, town="Sóller", area="mallorca")
     again = search_town(admin, town="sóller", area="mallorca")
     assert "ya se está buscando" in again.text

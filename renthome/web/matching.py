@@ -9,11 +9,13 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, defer, joinedload
 
 from ..parse import norm
-from . import catalog
-from .criteria import area_keys, wanted_services
+from . import catalog, territory
+from .criteria import (area_keys, is_national, municipality_codes, region_keys, search_areas,
+                       wanted_services)
 from .models import AreaReport, Listing, UserListing, utcnow
 
-MIN_PLAUSIBLE_RENT = 300
+MIN_PLAUSIBLE_RENT = 300          # islas y Barcelona: por debajo, casi seguro un error de lectura
+MIN_PLAUSIBLE_RURAL_RENT = 90     # en pueblos hay alquileres municipales de 100-300 €
 NEW_WINDOW_DAYS = 7
 SERVICE_POINTS = 10
 
@@ -29,14 +31,23 @@ class Match:
     fit_score: int | None = None
     fit_reason: str = ""
     services_unknown: bool = False   # se pidieron servicios cerca y la zona aún no está analizada
+    town: territory.Municipality | None = None   # municipio del anuncio, si se ha identificado
+    town_unknown: bool = False       # se pidió un tamaño máximo de pueblo y no se sabe el municipio
+
+
+def min_rent(listing: Listing) -> int:
+    return MIN_PLAUSIBLE_RENT if listing.area in territory.LEGACY_AREAS else MIN_PLAUSIBLE_RURAL_RENT
 
 
 def _zone_terms(zones: str) -> list[str]:
     return [t for t in (norm(z) for z in zones.replace(";", ",").split(",")) if len(t) >= 3]
 
 
-def _score(listing: Listing, criteria, zone_terms: list[str]) -> tuple[int, bool, tuple[str, ...]]:
+def _score(listing: Listing, criteria, zone_terms: list[str], towns: set[str]) -> tuple[int, bool, tuple[str, ...]]:
     score, highlights = 0, []
+    if listing.municipality and listing.municipality in towns:
+        score += 40
+        highlights.append("en tu pueblo")
     preferred = criteria.preferred_bedrooms is not None and listing.bedrooms == criteria.preferred_bedrooms
     if preferred:
         score += 100
@@ -62,7 +73,7 @@ def _score(listing: Listing, criteria, zone_terms: list[str]) -> tuple[int, bool
 
 
 def _passes(listing: Listing, criteria, types: set[str]) -> bool:
-    if listing.price is not None and listing.price < MIN_PLAUSIBLE_RENT:
+    if listing.price is not None and listing.price < min_rent(listing):
         return False
     if listing.bedrooms is not None and listing.bedrooms < criteria.min_bedrooms:
         return False
@@ -102,9 +113,14 @@ def find(db: Session, criteria, user_id: int, new_since: dt.datetime | None = No
 
     `read_reason` descifra el motivo del encaje (dato derivado del perfil); sin él no se muestra.
     """
-    areas = area_keys(criteria) if criteria is not None else []
-    if not areas and not only_saved:
+    areas = search_areas(criteria) if criteria is not None else []
+    national = criteria is not None and is_national(criteria)
+    if not national and not areas and not only_saved:
         return []
+    towns = set(municipality_codes(criteria)) if criteria is not None else set()
+    # solo municipios (sin zonas ni comunidades): se limita a esos pueblos
+    only_towns = bool(towns) and not national and not area_keys(criteria) and not region_keys(criteria)
+    max_population = getattr(criteria, "max_population", None) if criteria is not None and not only_saved else None
     states = {s.listing_id: s for s in db.scalars(select(UserListing).where(UserListing.user_id == user_id))}
     # el texto completo de la ficha solo lo usa la IA: no se carga para pintar listados
     base = select(Listing).options(joinedload(Listing.agency), defer(Listing.text))
@@ -113,7 +129,10 @@ def find(db: Session, criteria, user_id: int, new_since: dt.datetime | None = No
         saved_ids = [lid for lid, s in states.items() if s.state == "saved"]
         query = base.where(Listing.id.in_(saved_ids))
     else:
-        query = query.where(Listing.area.in_(areas))
+        if only_towns:
+            query = query.where(Listing.municipality.in_(towns))
+        elif not national:
+            query = query.where(Listing.area.in_(areas))
         if criteria.max_price:
             query = query.where(or_(Listing.price.is_(None), Listing.price <= criteria.max_price))
     types = {t for t in (getattr(criteria, "property_types", "") or "").split(",") if t}
@@ -128,7 +147,11 @@ def find(db: Session, criteria, user_id: int, new_since: dt.datetime | None = No
         state = states.get(listing.id)
         if not only_saved and ((state and state.state == "hidden") or not _passes(listing, criteria, types)):
             continue
-        score, preferred, highlights = _score(listing, criteria, zone_terms) if criteria is not None else (0, False, ())
+        town = territory.get(listing.municipality)
+        if max_population and town is not None and town.population >= max_population:
+            continue
+        score, preferred, highlights = (_score(listing, criteria, zone_terms, towns) if criteria is not None
+                                        else (0, False, ()))
         passes, points, near, unknown = _services(wanted, zones.get(listing.id), required)
         if not passes:
             continue
@@ -138,7 +161,7 @@ def find(db: Session, criteria, user_id: int, new_since: dt.datetime | None = No
             state=state.state if state else "", highlights=highlights,
             fit_score=state.fit_score if state else None,
             fit_reason=read_reason(state) if state and read_reason else "",
-            services_unknown=unknown,
+            services_unknown=unknown, town=town, town_unknown=bool(max_population) and town is None,
         ))
     return sorted(matches, key=lambda m: (-(m.fit_score or 0) if only_saved else 0, -m.score,
                                           m.listing.price or 10**9, m.listing.id))

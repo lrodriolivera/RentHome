@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from . import crypto, documents, security
 from .config import AUDIT_RETENTION_DAYS, INACTIVE_DAYS, PRIVACY_VERSION, Settings
 from .deps import audit, current_user, flash, get_db, get_settings, render, require_user, verify_csrf
-from .models import AuditLog, Invitation, Listing, User, utcnow
+from .models import AuditLog, Invitation, Listing, Program, User, UserProgram, utcnow
 from .routes_profile import read_id_number
 
 router = APIRouter()
@@ -60,6 +60,9 @@ def build_export(db: Session, settings: Settings, user: User, out: IO[bytes]) ->
              "motivo_encaje": _decrypt(settings, state, "fit", state.fit_reason_enc),
              "borrador_mensaje": _decrypt(settings, state, "draft", state.draft_message_enc)}
             for state in user.listing_states],
+        "oportunidades_guardadas_o_contactadas": [
+            {**_columns(state), "oportunidad": getattr(db.get(Program, state.program_id), "name", "")}
+            for state in db.scalars(select(UserProgram).where(UserProgram.user_id == user.id))],
         "registro_de_actividad": [_columns(entry) for entry in log],
     }
     # sin compresión: los PDF y las imágenes ya vienen comprimidos

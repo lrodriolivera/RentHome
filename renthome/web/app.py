@@ -18,8 +18,9 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import (agencies, routes_admin, routes_area, routes_agencies, routes_auth, routes_documents, routes_home, routes_ai, routes_privacy,
-               routes_profile, routes_search)
+from . import (agencies, programs, routes_admin, routes_area, routes_agencies, routes_auth, routes_documents, routes_home,
+               routes_ai, routes_privacy, routes_profile, routes_rural, routes_search, rural, territory)
+from . import criteria as criteria_lib
 from .ai import LLM
 from .area_report import AreaReportRunner
 from .config import SESSION_MAX_AGE_SECONDS, Settings, load_settings
@@ -75,6 +76,10 @@ def _format_money(value: int | None) -> str:
     return f"{value:,}".replace(",", ".") + " €" if value is not None else ""
 
 
+def _format_thousands(value: int | None) -> str:
+    return f"{value:,}".replace(",", ".") if value is not None else ""
+
+
 def _format_size(value: int) -> str:
     return f"{value / 1024 / 1024:.1f} MB" if value >= 1024 * 1024 else f"{max(1, value // 1024)} KB"
 
@@ -100,12 +105,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     session_factory = make_session_factory(engine)
     for db in session_scope(session_factory):
         added = agencies.seed(db)
+        new_programs, _updated = programs.seed(db)
     if added:
         log.info("Añadidas %d inmobiliarias iniciales", added)
+    if new_programs:
+        log.info("Añadidas %d oportunidades para vivir en pueblos", new_programs)
     llm = LLM.from_env()
     mailer = Mailer.from_env()
     worker = CrawlWorker(session_factory, llm=llm,
-                         on_idle=lambda: notify_saved_searches(session_factory, mailer, settings.base_url))
+                         on_idle=lambda: notify_saved_searches(session_factory, mailer, settings.base_url),
+                         notify_programs=lambda since: rural.notify_new_programs(session_factory, mailer,
+                                                                                  settings.base_url, since))
 
     def run_purge() -> None:
         try:
@@ -145,7 +155,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     templates.env.filters.update(date=_format_date, datetime=_format_datetime, money=_format_money,
-                                 filesize=_format_size)
+                                 filesize=_format_size, thousands=_format_thousands)
+    templates.env.globals.update(territory_groups=territory.areas_by_region(),
+                                 municipality_names=criteria_lib.municipality_names, territory=territory)
     app.state.templates = templates
 
     @app.middleware("http")
@@ -183,7 +195,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
     for module in (routes_home, routes_auth, routes_profile, routes_documents, routes_privacy, routes_search, routes_area,
-                   routes_ai, routes_admin, routes_agencies):
+                   routes_ai, routes_admin, routes_agencies, routes_rural):
         app.include_router(module.router)
     app.include_router(routes_agencies.candidates_router)
     return app

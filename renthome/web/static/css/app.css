@@ -333,3 +333,47 @@ details.wa-send .confirm-body { max-width: 26rem; }
 .area-pois tr.none td { color: var(--ink-soft); }
 .area-sources { display: flex; flex-direction: column; gap: 0.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 @media (max-width: 40rem) { .area-gallery figure:first-child { grid-column: auto; grid-row: auto; } }
+
+/* ---------- España rural ---------- */
+.check-strong span { font-weight: 650; }
+.regions { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.5rem; }
+.region { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.region[open] { grid-column: 1 / -1; box-shadow: var(--shadow); }
+.region > summary { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;
+  padding: 0.55rem 0.8rem; cursor: pointer; font-weight: 600; list-style: none; }
+.region > summary::-webkit-details-marker { display: none; }
+.region > summary::after { content: "+"; color: var(--ink-soft); font-weight: 400; }
+.region[open] > summary::after { content: "−"; }
+.region > summary:hover { background: var(--sunken); }
+.region .checks { padding: 0.25rem 0.8rem 0.8rem; }
+.filters .fields { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
+.offers { display: flex; flex-direction: column; gap: 0.9rem; }
+.offer { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow);
+  transition: transform var(--fast) var(--ease); }
+.offer:hover { transform: translateY(-1px); }
+.offer-side { display: flex; flex-direction: column; gap: 0.3rem; padding: 1rem; background: var(--sunken);
+  border-right: 3px solid var(--line); }
+.offer.status-abierto .offer-side { background: var(--ok-wash); border-right-color: var(--ok); }
+.offer.status-vigente .offer-side { border-right-color: var(--ok); }
+.offer.status-recurrente .offer-side { border-right-color: var(--warn); }
+.offer.status-no_verificado .offer-side { background: var(--warn-wash); border-right-color: var(--warn); }
+.offer.status-cerrado { opacity: 0.75; }
+.offer-kind { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-soft); font-weight: 650; }
+.offer-status { font-family: var(--font-display); font-size: var(--text-lg); line-height: 1.1; }
+.offer-body { display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem 1.2rem; }
+.offer-body h3 { font-size: var(--text-lg); line-height: 1.25; }
+a.tag:hover { border-color: var(--accent); color: var(--accent); }
+.facts { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 0.45rem 1rem; margin: 0; }
+.facts dt { color: var(--ink-soft); font-size: var(--text-sm); }
+.facts dd { margin: 0; }
+.contact-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.contact textarea { width: 100%; font: inherit; }
+.plain { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+.rural-cta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1.25rem;
+  background: linear-gradient(135deg, var(--ok-wash), var(--surface) 70%); border-left: 4px solid var(--ok); }
+@media (max-width: 40rem) {
+  .offer { grid-template-columns: 1fr; }
+  .offer-side { border-right: 0; border-bottom: 3px solid var(--line); flex-direction: row; flex-wrap: wrap; align-items: baseline; }
+  .facts { grid-template-columns: 1fr; }
+}

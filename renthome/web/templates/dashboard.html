@@ -23,6 +23,20 @@
   </ul>
 </section>
 
+<section class="panel rural-cta">
+  <div class="stack-sm">
+    <p class="eyebrow">España rural</p>
+    <h2>¿Y si te mudas a un pueblo?</h2>
+    <p class="muted">Viviendas municipales, ayudas por mudarte y ventajas fiscales en toda España{% if programs_open %}: <strong>{{ programs_open }} con plazo abierto</strong> que encajan contigo{% endif %}. Se revisan cada semana.</p>
+  </div>
+  <div class="row">
+    <a class="btn" href="/pueblos">Ver oportunidades</a>
+    <form class="row" method="post" action="/busquedas/nacional">{{ csrf() }}
+      <select name="max_population" aria-label="Tamaño del municipio">{% for k, v in catalog.POPULATION_LIMITS.items() %}<option value="{{ k }}"{% if k == "10000" %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+      <button class="btn btn-ghost" type="submit">Buscar pisos en toda España a mi medida</button></form>
+  </div>
+</section>
+
 <section class="stack">
   <div class="row spread">
     <h2>Pisos que encajan contigo</h2>

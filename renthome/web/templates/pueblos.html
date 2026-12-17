@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, flashes with context %}
+{% block title %}Vivir en un pueblo{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow">Vivir en un pueblo</p>
+  <h1>{% if matches %}{{ matches|length }} {{ "oportunidad" if matches|length == 1 else "oportunidades" }}{% if open_count %}, <em>{{ open_count }} con plazo abierto</em>{% endif %}.{% else %}Ninguna oportunidad con estos filtros.{% endif %}</h1>
+  <p>Viviendas municipales, ayudas para mudarte, ventajas fiscales y programas de acogida de toda España. Se revisan cada semana en la Base de Datos Nacional de Subvenciones y en los boletines provinciales.</p>
+</header>
+{{ flashes() }}
+
+<form class="panel filters" method="get" action="/pueblos">
+  <input type="hidden" name="enviado" value="1">
+  <div class="fields">
+    <div class="field"><label for="f-comunidad">Comunidad</label>
+      <select id="f-comunidad" name="comunidad"><option value="">Todas</option>{% for k, v in catalog.REGIONS.items()|sort(attribute=1) %}<option value="{{ k }}"{% if filters.region == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="f-provincia">Provincia</label>
+      <select id="f-provincia" name="provincia"><option value="">Todas</option>{% for code, p in provinces.items()|sort(attribute="1.1") %}<option value="{{ code }}"{% if filters.province == code %} selected{% endif %}>{{ "Barcelona" if code == "08" else p[1] }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="f-municipio">Ayuntamiento</label>
+      <input id="f-municipio" name="municipio" type="text" autocomplete="off" list="municipios-lista" data-municipios data-single value="{{ municipality }}" placeholder="Escribe y elige">
+      <datalist id="municipios-lista"></datalist></div>
+    <div class="field"><label for="f-tipo">Tipo</label>
+      <select id="f-tipo" name="tipo"><option value="">Todos</option>{% for k, v in catalog.PROGRAM_KINDS.items() %}<option value="{{ k }}"{% if filters.kind == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="f-ambito">Quién lo ofrece</label>
+      <select id="f-ambito" name="ambito"><option value="">Cualquiera</option>{% for k, v in catalog.PROGRAM_LEVELS.items() %}<option value="{{ k }}"{% if filters.level == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="f-q">Texto</label>
+      <input id="f-q" name="q" type="search" value="{{ filters.query }}" placeholder="alquiler, jóvenes, teletrabajo…"></div>
+    <div class="field wide"><div class="checks">
+      <label class="check"><input type="checkbox" name="mis_zonas" value="1"{% if filters.mine %} checked{% endif %}><span>Solo en mis zonas{% if scope_national %} (no has elegido zonas: se ve todo){% endif %}</span></label>
+      <label class="check"><input type="checkbox" name="perfil" value="1"{% if filters.only_fit %} checked{% endif %}><span>Que encajen con mi perfil</span></label>
+      <label class="check"><input type="checkbox" name="cerradas" value="1"{% if filters.include_closed %} checked{% endif %}><span>Incluir cerradas</span></label>
+    </div></div>
+  </div>
+  <div class="row"><button class="btn" type="submit">Filtrar</button><a class="btn btn-ghost" href="/pueblos">Quitar filtros</a><a class="linklike small" href="/municipios">Buscar por municipio →</a></div>
+</form>
+
+{% if not has_birth %}<p class="notice">Muchas ayudas tienen límite de edad. <a href="/perfil">Añade tu fecha de nacimiento</a> para ver solo las que puedes pedir.</p>{% endif %}
+
+{% if matches %}
+<nav class="row" aria-label="Tipos">{% for k, v in catalog.PROGRAM_KINDS.items() if counts[k] %}<span class="chip-btn">{{ v }} · {{ counts[k] }}</span>{% endfor %}</nav>
+<div class="offers">
+{% for m in matches %}{% set p = m.program %}
+  <article class="offer status-{{ p.status }}">
+    <div class="offer-side">
+      <span class="offer-kind">{{ catalog.PROGRAM_KINDS[p.kind] }}</span>
+      <strong class="offer-status">{{ catalog.PROGRAM_STATUS[p.status] }}</strong>
+      {% if p.deadline %}<span class="small">{{ "hasta" if p.status == "abierto" else "cerró" }} el {{ p.deadline.strftime("%d/%m/%Y") }}</span>{% endif %}
+    </div>
+    <div class="offer-body">
+      <h3><a href="/pueblos/{{ p.id }}">{{ p.name }}</a></h3>
+      <div class="tags">
+        {% if m.is_new %}<span class="tag new">nueva</span>{% endif %}
+        {% if m.town %}<a class="tag" href="/municipios/{{ m.town.code }}">{{ m.town.name }} · {{ m.town.population|thousands }} hab.</a>
+        {% elif p.province %}<span class="tag">{{ "Barcelona" if p.province == "08" else provinces[p.province][1] }}</span>
+        {% elif p.region %}<span class="tag">{{ catalog.REGIONS[p.region] }}</span>{% else %}<span class="tag">Toda España</span>{% endif %}
+        <span class="tag">{{ catalog.PROGRAM_LEVELS[p.level] }}</span>
+        {% for g in m.good %}<span class="tag ok">{{ g }}</span>{% endfor %}
+        {% for w in m.warnings %}<span class="tag warn">{{ w }}</span>{% endfor %}
+        {% if p.origin != "seed" and not p.reviewed %}<span class="tag" title="Resumen hecho con reglas a partir del boletín: confírmalo en la fuente">detectada automáticamente</span>{% endif %}
+        {% if m.contacted %}<span class="tag ok">contactada</span>{% endif %}
+      </div>
+      {% if p.summary %}<p class="small">{{ p.summary|truncate(260) }}</p>{% endif %}
+      {% if p.aid %}<p class="small"><strong>{{ p.aid }}</strong></p>{% endif %}
+      <div class="ticket-foot">
+        <span class="muted small">{{ p.promoter or p.source }}{% if p.verified_at %} · comprobado el {{ p.verified_at.strftime("%d/%m/%Y") }}{% endif %}</span>
+        <div class="row">
+          <a class="linklike small" href="/pueblos/{{ p.id }}">Ver y contactar</a>
+          <form method="post" action="/pueblos/{{ p.id }}/estado">{{ csrf() }}<input type="hidden" name="next" value="{{ back }}">
+            <input type="hidden" name="state" value="{{ 'none' if m.state == 'saved' else 'saved' }}">
+            <button class="chip-btn {{ 'on' if m.state == 'saved' else '' }}" type="submit">{{ "★ Guardada" if m.state == "saved" else "☆ Guardar" }}</button></form>
+          {% if m.state != "saved" %}<form method="post" action="/pueblos/{{ p.id }}/estado">{{ csrf() }}<input type="hidden" name="next" value="{{ back }}">
+            <input type="hidden" name="state" value="hidden"><button class="chip-btn" type="submit">Descartar</button></form>{% endif %}
+        </div>
+      </div>
+    </div>
+  </article>
+{% endfor %}
+</div>
+{% else %}
+<p class="empty">Prueba a quitar «Solo en mis zonas» o «Que encajen con mi perfil», o a incluir las cerradas: muchas ayudas se convocan cada año.</p>
+{% endif %}
+<p class="muted small">Los datos vienen de fuentes oficiales y se comprueban cada semana, pero los plazos cambian: confirma siempre en la fuente antes de presentar nada.</p>
+{% endblock %}

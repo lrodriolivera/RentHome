@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import flashes with context %}
+{% block title %}{{ town.name }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow"><a href="/municipios">Municipios</a> · {{ town.province_name }} · {{ region }}</p>
+  <h1>{{ town.name }}</h1>
+  <div class="tags">
+    <span class="tag">{{ town.population|thousands }} habitantes (INE 2026)</span>
+    {% if town.population < 5000 %}<span class="tag ok">pueblo pequeño</span>{% endif %}
+    <span class="tag">código INE {{ town.code }}</span>
+  </div>
+</header>
+{{ flashes() }}
+
+<section class="stack">
+  <h2>Pisos en alquiler</h2>
+  {% if listings %}
+  <ul class="plain">{% for l in listings %}<li><a href="/pisos/{{ l.id }}/contactar">{{ l.title }}</a> · {{ l.price|money if l.price else "precio a consultar" }}{% if l.bedrooms is not none %} · {{ l.bedrooms }} hab.{% endif %} · {{ l.agency.name }}</li>{% endfor %}</ul>
+  {% else %}
+  <p class="empty">No hay anuncios con este municipio identificado.{% if agencies %} En la zona trabajan {{ agencies|length }} inmobiliarias de la plataforma: {{ agencies|map(attribute="name")|join(", ") }}.{% endif %}</p>
+  {% endif %}
+</section>
+
+<section class="stack">
+  <h2>Qué puedes pedir si te mudas aquí</h2>
+  {% if programs %}
+  <div class="offers">{% for p, ok, good, warnings in programs %}
+    <article class="offer status-{{ p.status }}">
+      <div class="offer-side"><span class="offer-kind">{{ catalog.PROGRAM_KINDS[p.kind] }}</span>
+        <strong class="offer-status">{{ catalog.PROGRAM_STATUS[p.status] }}</strong>
+        <span class="small">{{ catalog.PROGRAM_LEVELS[p.level] }}</span></div>
+      <div class="offer-body">
+        <h3><a href="/pueblos/{{ p.id }}">{{ p.name }}</a></h3>
+        <div class="tags">{% if not ok %}<span class="tag warn">no encaja con tu perfil</span>{% endif %}
+          {% for w in warnings %}<span class="tag warn">{{ w }}</span>{% endfor %}{% for g in good %}<span class="tag ok">{{ g }}</span>{% endfor %}</div>
+        {% if p.aid %}<p class="small"><strong>{{ p.aid }}</strong></p>{% endif %}
+        {% if p.summary %}<p class="small">{{ p.summary|truncate(220) }}</p>{% endif %}
+      </div>
+    </article>{% endfor %}</div>
+  {% else %}<p class="empty">Sin oportunidades registradas para este municipio.</p>{% endif %}
+</section>
+{% endblock %}

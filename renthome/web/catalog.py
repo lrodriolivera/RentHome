@@ -1,14 +1,12 @@
 """Listas cerradas que usan los formularios (clave → texto)."""
 from __future__ import annotations
 
-AREAS: dict[str, str] = {
-    "ibiza": "Ibiza",
-    "formentera": "Formentera",
-    "mallorca": "Mallorca",
-    "menorca": "Menorca",
-    "barcelona": "Barcelona ciudad",
-    "barcelona_area": "Área metropolitana de Barcelona",
-}
+from . import territory
+
+# Zonas de búsqueda: las heredadas (islas de Baleares, Barcelona ciudad y área metropolitana) y
+# una por provincia en el resto de España. Ver territory.py.
+AREAS: dict[str, str] = territory.area_options()
+REGIONS: dict[str, str] = territory.REGIONS
 
 PROPERTY_TYPES: dict[str, str] = {
     "piso": "Piso / apartamento",
@@ -61,3 +59,26 @@ DOCUMENT_KINDS: dict[str, str] = {
     "aval": "Documentación del avalista",
     "otros": "Otros",
 }
+
+# Población máxima del municipio («solo pueblos de menos de…»)
+POPULATION_LIMITS: dict[str, str] = {
+    "": "Cualquier tamaño", "50000": "Menos de 50.000 hab.", "20000": "Menos de 20.000 hab.",
+    "10000": "Menos de 10.000 hab.", "5000": "Menos de 5.000 hab.", "1000": "Menos de 1.000 hab.",
+}
+
+# Oportunidades para vivir en un pueblo (programas, ayudas, viviendas municipales…)
+PROGRAM_KINDS: dict[str, str] = {
+    "vivienda_municipal": "Vivienda municipal", "ayuda_vivienda": "Ayuda para vivienda",
+    "ayuda_traslado": "Ayuda por trasladarse", "fiscal": "Ventaja fiscal", "empleo": "Empleo",
+    "plataforma": "Programa de acogida", "bolsa_vivienda": "Bolsa de vivienda",
+}
+PROGRAM_LEVELS: dict[str, str] = {
+    "estatal": "Estatal", "autonomico": "Autonómico", "provincial": "Provincial", "comarcal": "Comarcal",
+    "municipal": "Municipal", "asociacion": "Asociación o plataforma",
+}
+PROGRAM_STATUS: dict[str, str] = {
+    "abierto": "Plazo abierto", "vigente": "En vigor", "recurrente": "Se convoca cada año",
+    "no_verificado": "Sin confirmar", "cerrado": "Cerrado", "descartado": "Descartado",
+}
+NEWCOMER: dict[str, str] = {"yes": "Admite recién llegados", "no": "Exige empadronamiento previo",
+                            "unknown": "Sin datos sobre empadronamiento previo"}

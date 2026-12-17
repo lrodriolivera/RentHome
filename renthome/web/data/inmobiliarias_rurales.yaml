@@ -1,0 +1,180 @@
+# Inmobiliarias rurales con alquiler de vivienda (webs propias, nunca portales).
+# Cada entrada se probó el 17-dic-2026 con tools/probe_agency.py (--details 3) en la imagen
+# renthome-plataforma. El comentario de cada entrada resume lo que dio la prueba.
+# Los detail_pattern descartan, cuando la URL lo permite, locales, garajes y naves.
+
+# Prueba: 116 fichas de vivienda (de 127 anuncios, sin contar locales ni garajes). Ejemplo: "Casa en Cómpeta", 625 €/mes, 3 hab.
+# ?page=15 devuelve en una sola página todo el listado que la web carga con "Cargar más".
+- name: Competa Properties
+  town: Cómpeta
+  areas:
+  - malaga
+  website: https://competaproperties.com
+  start_urls:
+  - https://competaproperties.com/es/alquiler/larga-temporada?page=15
+  detail_pattern: 'competaproperties\.com/es/alquiler/larga-temporada/(?!local|garaje|nave|terreno|oficina|parcela)[a-z0-9-]+-\d+$'
+  max_pages: 1
+  render: false
+  long_term_section: true
+
+# Prueba: 18 fichas en 2 páginas (la prueba limita a 2; la web tiene unos 102 anuncios en 12 páginas).
+# Ejemplo: "Apartment for rent in Mojacar Pueblo", 400 €/mes, 1 hab, larga duración.
+- name: Choice Rentals Almería
+  town: Mojácar
+  areas:
+  - almeria
+  website: https://www.choicerentalsalmeria.com
+  start_urls:
+  - https://www.choicerentalsalmeria.com/long-term-rentals-in-almeria
+  detail_pattern: 'choicerentalsalmeria\.com/property/R\d+/'
+  page_pattern: 'choicerentalsalmeria\.com/search/\?ss=5&pg=\d+'
+  max_pages: 12
+  render: false
+  long_term_section: true
+
+# Prueba: 6-7 fichas de vivienda (casas de campo en Cehegín y Moratalla). Ejemplo: "Casa de Campo en Alquiler Larga
+# temporada Cehegin (Murcia)", 900 €/mes, 2 hab, larga duración.
+- name: Ortega Inmobiliaria
+  town: Cehegín
+  areas:
+  - murcia
+  website: https://ortega-inmobiliaria.com
+  start_urls:
+  - https://ortega-inmobiliaria.com/viviendas/alquiler
+  detail_pattern: 'ortega-inmobiliaria\.com/vivienda/(?!local)[a-z0-9-]*alquiler[a-z0-9-]*$'
+  max_pages: 1
+  render: false
+  long_term_section: false
+
+# Prueba: 23 fichas. Ejemplo: "Completamente reformado, piso en Addaya con jardín", 1.000 €/mes, 3 hab, larga duración.
+# Mezcla alquiler anual y temporal de invierno; el extractor marca la modalidad en cada ficha.
+- name: Fincas Bonnin Sanso
+  town: Ciutadella / Maó
+  areas:
+  - menorca
+  website: https://www.bonninsanso.com
+  start_urls:
+  - https://www.bonninsanso.com/es/fincas/alquiler/menorca/
+  detail_pattern: 'bonninsanso\.com/es/alquiler/[a-z0-9-]+/\d+/$'
+  page_pattern: 'bonninsanso\.com/es/fincas/alquiler/menorca/\?pp=\d+$'
+  max_pages: 3
+  render: false
+  long_term_section: false
+
+# Prueba: 8 fichas de vivienda (2 con etiqueta reservado). Ejemplo: "Piso en alquiler en Cangas del Narcea, de 70 m2",
+# 600 €/mes, 2 hab. Plataforma Inmogesco.
+- name: Inmobiliaria Narcea
+  town: Cangas del Narcea
+  areas:
+  - asturias
+  website: https://www.inmobiliarianarcea.com
+  start_urls:
+  - https://www.inmobiliarianarcea.com/inmuebles/alquiler/
+  detail_pattern: 'inmobiliarianarcea\.com/inmueble/(piso|apartamento|casa|chalet|atico|duplex|estudio|vivienda)[a-z0-9-]*-en-alquiler-'
+  max_pages: 1
+  render: false
+  long_term_section: false
+
+# Prueba: 4 fichas. Ejemplo: "Casa en alquiler en Aspai, Outeiro de Rei", 850 €/mes, 4 hab. Las demás son pisos en
+# Lugo capital; dos son para estudiantes (alquiler de curso).
+- name: Valeria Prado Inmobiliaria
+  town: Lugo
+  areas:
+  - lugo
+  website: https://valeriapradoinmobiliaria.es
+  start_urls:
+  - https://valeriapradoinmobiliaria.es/busqueda-de-inmuebles/?filter_search_action%5B%5D=alquiler
+  detail_pattern: 'valeriapradoinmobiliaria\.es/propiedades/[a-z0-9-]*alquiler[a-z0-9-]*/$'
+  max_pages: 1
+  render: false
+  long_term_section: false
+
+# Prueba (con navegador): 6 fichas de vivienda (de 12 alquileres; sin garajes ni locales). Ejemplo: "Piso en Calle
+# Tierra de Biescas 4" (Jaca), 850 €/mes. El listado se genera con JavaScript, por eso render: true.
+# Incluye pisos de temporada de esquí y de curso escolar.
+- name: Bienes Raíces Jaca
+  town: Jaca
+  areas:
+  - huesca
+  website: https://www.inmobiliariabienesraices.es
+  start_urls:
+  - https://www.inmobiliariabienesraices.es/propiedades.html?operacion=alquiler
+  detail_pattern: 'inmobiliariabienesraices\.es/vivienda/(?![a-z0-9-]*(garaje|local|negocio))[a-z0-9-]+-A\d+/?$'
+  max_pages: 1
+  render: true
+  render_details: false
+  long_term_section: false
+
+# Prueba: 8 fichas. Ejemplo: "Piso alquiler Calle Real Ponferrada", 600 €/mes, 3 hab. Hoy casi todo el stock está en
+# Ponferrada; las páginas de Bembibre y Astorga se rastrean por si aparecen anuncios allí.
+- name: Coveria Bierzo
+  town: Ponferrada (El Bierzo)
+  areas:
+  - leon
+  website: https://coveriabierzo.es
+  start_urls:
+  - https://coveriabierzo.es/ponferrada/alquilar-pisos/
+  - https://coveriabierzo.es/ponferrada/alquilar-casas/
+  - https://coveriabierzo.es/bembibre/alquilar-pisos/
+  - https://coveriabierzo.es/astorga/alquilar-pisos/
+  detail_pattern: 'coveriabierzo\.es/inmueble/[a-z0-9-]*alquiler[a-z0-9-]*/$'
+  max_pages: 1
+  render: false
+  long_term_section: false
+
+# Prueba: 9 fichas de vivienda (sin locales ni habitaciones). Ejemplo: "Piso en Robledo de Chavela, alquiler", 800 €/mes,
+# 2 hab. Plataforma Inmoweb. Ojo: mezcla la Sierra Oeste con algún piso en Madrid capital o en municipios del área metropolitana.
+- name: Locativo
+  town: Quijorna (Sierra Oeste)
+  areas:
+  - madrid
+  website: https://www.locativo.es
+  start_urls:
+  - https://www.locativo.es/results/?id_tipo_operacion=2
+  detail_pattern: 'locativo\.es/(piso|casa|apartamento|duplex|atico|chalet|adosado|estudio)[a-z0-9-]*-es\d+\.html$'
+  page_pattern: 'locativo\.es/results/\?.*id_tipo_operacion=2.*&i=\d+&c=12'
+  max_pages: 3
+  render: false
+  long_term_section: false
+
+# Prueba: 2 fichas. Ejemplo: "Piso en alquiler en Jaraíz de la Vera", 450 €/mes, 3 hab, marcado alquilado; la casa no
+# muestra precio. Stock mínimo; se mantiene como fuente semanal de La Vera.
+- name: Veraile
+  town: Jaraíz de la Vera
+  areas:
+  - caceres
+  website: https://www.veraile.com
+  start_urls:
+  - https://www.veraile.com/inmuebles
+  detail_pattern: 'veraile\.com/product/[a-z0-9-]*alquiler[a-z0-9-]*$'
+  max_pages: 1
+  render: false
+  long_term_section: false
+
+# Prueba: 1 ficha. "Piso en alquiler en Cortegana, Huelva [Ref. 643006]", 550 €/mes, 4 hab, marcado de temporada.
+# Stock mínimo (Sierra de Aracena).
+- name: Serraneando
+  town: Galaroza
+  areas:
+  - huelva
+  website: https://www.serraneando.es
+  start_urls:
+  - https://www.serraneando.es/es/alquiler
+  detail_pattern: 'serraneando\.es/es/Alquiler-Viviendas-[A-Za-z0-9-]+/\d+/$'
+  max_pages: 1
+  render: false
+  long_term_section: false
+
+# Prueba: 1 ficha de vivienda (de 12 alquileres; el resto son locales y garajes). "Piso en Lalín, alquiler", 550 €/mes, 4 hab.
+# Plataforma Inmoweb.
+- name: Inmolalín
+  town: Lalín
+  areas:
+  - pontevedra
+  website: https://www.inmolalin.com
+  start_urls:
+  - https://www.inmolalin.com/results/?id_tipo_operacion=2
+  detail_pattern: 'inmolalin\.com/(piso|casa|apartamento|duplex|atico|chalet|adosado|estudio)[a-z0-9-]*-es\d+\.html$'
+  max_pages: 1
+  render: false
+  long_term_section: false

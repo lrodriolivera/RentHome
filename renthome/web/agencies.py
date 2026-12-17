@@ -16,6 +16,8 @@ from .models import Agency
 
 log = logging.getLogger("renthome.agencies")
 SEED_FILE = Path(__file__).resolve().parent / "agencies_seed.yaml"
+# inmobiliarias de pueblos de toda España, probadas una a una
+RURAL_SEED_FILE = Path(__file__).resolve().parent / "data" / "inmobiliarias_rurales.yaml"
 MAX_START_URLS = 12
 MAX_PATTERN_LENGTH = 300
 # cuantificador sobre un grupo que ya contiene otro: (a+)+, (.*)*… bloquean el rastreador
@@ -67,13 +69,13 @@ def apply_entry(agency: Agency, entry: dict) -> None:
         raise AgencyConfigError("Elige al menos una zona.")
 
 
-def seed(db: Session, path: Path = SEED_FILE) -> int:
-    """Añade las inmobiliarias del archivo que aún no existan (por nombre). Devuelve cuántas."""
-    if not path.exists():
-        return 0
+def seed(db: Session, path: Path | None = None) -> int:
+    """Añade las inmobiliarias de los archivos que aún no existan (por nombre). Devuelve cuántas."""
+    paths = [path] if path is not None else [SEED_FILE, RURAL_SEED_FILE]
+    entries = [entry for p in paths if p.exists() for entry in (yaml.safe_load(p.read_text(encoding="utf-8")) or [])]
     existing = set(db.scalars(select(Agency.name)))
     added = 0
-    for entry in yaml.safe_load(path.read_text(encoding="utf-8")) or []:
+    for entry in entries:
         if entry.get("name") in existing:
             continue
         agency = Agency(origin="seed")
@@ -83,5 +85,6 @@ def seed(db: Session, path: Path = SEED_FILE) -> int:
             log.warning("Inmobiliaria inicial ignorada (%s): %s", entry.get("name"), exc)
             continue
         db.add(agency)
+        existing.add(agency.name)
         added += 1
     return added

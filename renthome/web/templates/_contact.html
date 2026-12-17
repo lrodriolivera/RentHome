@@ -1,0 +1,23 @@
+{# Bloque de contacto. Espera `links` (contact.ContactLinks), `message` y `mark_action` (URL para marcar como contactado). #}
+{% from "_macros.html" import csrf with context %}
+<section class="panel stack contact">
+  <h2>Contactar</h2>
+  {% if links.any %}
+  <div class="contact-actions">
+    {% if links.tel_href %}<a class="btn" href="{{ links.tel_href }}">Llamar · {{ links.phone[:3] }} {{ links.phone[3:5] }} {{ links.phone[5:7] }} {{ links.phone[7:] }}</a>{% endif %}
+    {% if links.whatsapp_href %}<a class="btn btn-ghost" href="{{ links.whatsapp_href }}" target="_blank" rel="noopener noreferrer">WhatsApp con el mensaje</a>{% endif %}
+    {% if links.mail_href %}<a class="btn btn-ghost" href="{{ links.mail_href }}">Escribir a {{ links.email }}</a>{% endif %}
+    {% if links.web %}<a class="btn btn-ghost" href="{{ links.web }}" target="_blank" rel="noopener noreferrer">Abrir la web</a>{% endif %}
+  </div>
+  {% else %}
+  <p class="muted">No hay teléfono ni correo publicados. Usa la web de la fuente.</p>
+  {% endif %}
+  <p class="muted small">El mensaje se abre en tu correo o en tu WhatsApp para que lo revises; RentHome no envía nada por ti.
+    {% if not links.phone and not links.email %}Si la fuente es un boletín, el contacto suele ser la secretaría del ayuntamiento.{% endif %}</p>
+  <div class="field wide"><label for="contact-message">Mensaje preparado con tu perfil</label>
+    <textarea id="contact-message" rows="10" readonly>{{ message }}</textarea>
+    <div class="row"><button class="btn btn-sm btn-ghost" type="button" data-copy="contact-message">Copiar el mensaje</button>
+      <form method="post" action="{{ mark_action }}">{{ csrf() }}{% if mark_next %}<input type="hidden" name="next" value="{{ mark_next }}"><input type="hidden" name="state" value="contacted">{% endif %}
+        <button class="chip-btn {{ 'on' if contacted else '' }}" type="submit">{{ "✓ Contactado" if contacted else "Marcar como contactado" }}</button></form>
+    </div></div>
+</section>

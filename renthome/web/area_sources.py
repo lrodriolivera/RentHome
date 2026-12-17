@@ -16,6 +16,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from ..parse import norm
+from . import territory
 
 log = logging.getLogger("renthome.area")
 
@@ -43,9 +44,63 @@ AREA_BOUNDS: dict[str, tuple[float, float, float, float]] = {
     "menorca": (3.78, 39.79, 4.33, 40.10),
     "barcelona": (2.05, 41.31, 2.23, 41.47),
     "barcelona_area": (1.70, 41.20, 2.50, 41.75),
+    # provincias (caja de OpenStreetMap/Nominatim, consultada en diciembre de 2026)
+    "araba": (-3.287, 42.471, -2.233, 43.217),  # Araba / Álava, Euskadi, España
+    "albacete": (-2.882, 38.022, -0.916, 39.423),  # Albacete, Castilla-La Mancha, España
+    "alicante": (-1.094, 37.844, 0.234, 38.887),  # Alacant / Alicante, Comunitat Valenciana, España
+    "almeria": (-3.140, 35.938, -1.630, 37.917),  # Almería, Andalucía, España
+    "avila": (-5.738, 40.082, -4.160, 41.164),  # Ávila, Castilla y León, España
+    "badajoz": (-7.336, 37.941, -4.648, 39.451),  # Badajoz, Extremadura, España
+    "barcelona_prov": (1.360, 41.193, 2.778, 42.323),  # Barcelona, Catalunya, España
+    "burgos": (-4.335, 41.451, -2.518, 43.199),  # Burgos, Castilla y León, España
+    "caceres": (-7.542, 39.032, -4.953, 40.487),  # Cáceres, Extremadura, España
+    "cadiz": (-6.444, 36.000, -5.087, 37.052),  # Cádiz, Andalucía, España
+    "castellon": (-0.846, 39.715, 0.690, 40.789),  # Castelló / Castellón, Comunitat Valenciana, España
+    "ciudad_real": (-5.047, 38.343, -2.636, 39.577),  # Ciudad Real, Castilla-La Mancha, España
+    "cordoba": (-5.586, 37.184, -4.001, 38.729),  # Córdoba, Andalucía, España
+    "a_coruna": (-9.302, 42.463, -7.662, 43.790),  # A Coruña, Galicia, España
+    "cuenca": (-3.170, 39.227, -1.142, 40.659),  # Cuenca, Castilla-La Mancha, España
+    "girona": (1.724, 41.650, 3.322, 42.496),  # Girona, Catalunya, España
+    "granada": (-4.328, 36.694, -2.208, 38.084),  # Granada, Andalucía, España
+    "guadalajara": (-3.541, 40.152, -1.536, 41.328),  # Guadalajara, Castilla-La Mancha, España
+    "gipuzkoa": (-2.603, 42.895, -1.729, 43.396),  # Gipuzkoa, Euskadi, España
+    "huelva": (-7.523, 36.796, -6.122, 38.208),  # Huelva, Andalucía, España
+    "huesca": (-0.934, 41.348, 0.771, 42.924),  # Huesca, Aragón, España
+    "jaen": (-4.288, 37.378, -2.434, 38.533),  # Jaén, Andalucía, España
+    "leon": (-7.077, 42.029, -4.732, 43.238),  # León, Castilla y León, España
+    "lleida": (0.320, 41.274, 1.855, 42.861),  # Lleida, Catalunya, España
+    "la_rioja": (-3.134, 41.919, -1.679, 42.644),  # La Rioja, España
+    "lugo": (-8.000, 42.326, -6.814, 43.762),  # Lugo, Galicia, España
+    "madrid": (-4.579, 39.885, -3.053, 41.166),  # Comunidad de Madrid, España
+    "malaga": (-5.612, 36.310, -3.766, 37.282),  # Málaga, Andalucía, España
+    "murcia": (-2.344, 37.374, -0.648, 38.755),  # Región de Murcia, España
+    "navarra": (-2.500, 41.910, -0.723, 43.315),  # Navarra, Navarra / Nafarroa, España
+    "ourense": (-8.366, 41.807, -6.734, 42.579),  # Ourense, Galicia, España
+    "asturias": (-7.183, 42.883, -4.511, 43.667),  # Asturias / Asturies, España
+    "palencia": (-5.032, 41.758, -3.890, 43.061),  # Palencia, Castilla y León, España
+    "las_palmas": (-15.835, 27.735, -13.332, 29.416),  # Las Palmas, Canarias, España
+    "pontevedra": (-8.950, 41.864, -7.861, 42.860),  # Pontevedra, Galicia, España
+    "salamanca": (-6.932, 40.239, -5.090, 41.294),  # Salamanca, Castilla y León, España
+    "santa_cruz_tenerife": (-18.161, 27.638, -16.119, 28.858),  # Santa Cruz de Tenerife, Canarias, España
+    "cantabria": (-4.852, 42.758, -3.150, 43.514),  # Cantabria, España
+    "segovia": (-4.725, 40.633, -3.207, 41.586),  # Segovia, Castilla y León, España
+    "sevilla": (-6.539, 36.842, -4.653, 38.197),  # Sevilla, Andalucía, España
+    "soria": (-3.550, 41.057, -1.775, 42.147),  # Soria, Castilla y León, España
+    "tarragona": (0.159, 40.523, 1.653, 41.583),  # Tarragona, Catalunya, España
+    "teruel": (-1.806, 39.847, 0.294, 41.354),  # Teruel, Aragón, España
+    "toledo": (-5.406, 39.258, -2.908, 40.318),  # Toledo, Castilla-La Mancha, España
+    "valencia": (-1.529, 38.687, -0.025, 40.212),  # València / Valencia, Comunitat Valenciana, España
+    "valladolid": (-5.521, 41.094, -3.980, 42.312),  # Valladolid, Castilla y León, España
+    "bizkaia": (-3.451, 42.982, -2.413, 43.457),  # Bizkaia, Euskadi, España
+    "zamora": (-7.034, 41.117, -5.229, 42.254),  # Zamora, Castilla y León, España
+    "zaragoza": (-2.174, 40.936, 0.386, 42.744),  # Zaragoza, Aragón, España
+    "ceuta": (-5.423, 35.871, -5.278, 35.918),  # Ceuta, Plazas de Soberanía, España
+    "melilla": (-2.970, 35.266, -2.923, 35.320),  # Melilla, 52001, España
 }
 AREA_REGION = {"ibiza": "Illes Balears", "formentera": "Illes Balears", "mallorca": "Illes Balears",
-               "menorca": "Illes Balears", "barcelona": "Barcelona", "barcelona_area": "Barcelona"}
+               "menorca": "Illes Balears", "barcelona": "Barcelona", "barcelona_area": "Barcelona",
+               **{key: name for key, name, _region in territory.PROVINCES.values()}}
+AREA_REGION["barcelona_prov"] = "Barcelona"
 # radio de búsqueda de servicios: en ciudad todo está más cerca
 RADIUS_M = {"barcelona": 700, "barcelona_area": 1000}
 DEFAULT_RADIUS_M = 1500

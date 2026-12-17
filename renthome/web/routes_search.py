@@ -35,9 +35,10 @@ def safe_next(value: str, default: str) -> str:
     return value if value.startswith("/") and not value.startswith("//") and "\\" not in value else default
 
 
-def crawl_status(db: Session, areas: list[str]) -> dict:
-    """Estado del rastreo de las inmobiliarias que cubren esas zonas."""
-    agencies = [a for a in db.scalars(select(Agency).where(Agency.enabled)) if set(a.area_list) & set(areas)]
+def crawl_status(db: Session, areas: list[str] | None) -> dict:
+    """Estado del rastreo de las inmobiliarias que cubren esas zonas (None = toda España)."""
+    agencies = [a for a in db.scalars(select(Agency).where(Agency.enabled))
+                if areas is None or set(a.area_list) & set(areas)]
     ids = [a.id for a in agencies]
     pending = db.scalar(select(func.count()).select_from(CrawlJob).where(
         CrawlJob.agency_id.in_(ids), CrawlJob.status.in_(("queued", "running")))) if ids else 0
@@ -55,14 +56,16 @@ def results(request: Request, b: int | None = None, user: User = Depends(require
             db: Session = Depends(get_db)):
     saved = own_search(db, user, b) if b is not None else None
     criteria = saved or user.preference
-    areas = criteria_lib.area_keys(criteria) if criteria else []
+    areas = criteria_lib.search_areas(criteria)
+    has_territory = criteria_lib.has_territory(criteria)
     since = saved.last_viewed_at if saved else None
-    matches = matching.find(db, criteria, user.id, new_since=since) if areas else []
+    matches = matching.find(db, criteria, user.id, new_since=since) if has_territory else []
     if saved is not None:
         saved.last_viewed_at = utcnow()
     wa_recent = whatsapp.recent_recipients(db, user.id) if user.is_admin else []
     return render(request, "results.html", user=user, matches=matches, saved=saved, criteria=criteria,
-                  summary=criteria_lib.summary(criteria) if areas else "", status=crawl_status(db, areas),
+                  summary=criteria_lib.summary(criteria) if has_territory else "", status=crawl_status(db, areas),
+                  areas_param="*" if areas is None else ",".join(areas),
                   searches=user.saved_searches, back=f"/pisos?b={saved.id}" if saved else "/pisos",
                   wa_recent=wa_recent)
 
@@ -87,7 +90,7 @@ async def send_whatsapp(request: Request, user: User = Depends(require_admin), d
     except ValueError as exc:
         flash(request, str(exc), "error")
         return RedirectResponse(back, status_code=303)
-    matches = matching.find(db, criteria, user.id) if criteria and criteria_lib.area_keys(criteria) else []
+    matches = matching.find(db, criteria, user.id) if criteria_lib.has_territory(criteria) else []
     if not matches:
         flash(request, "No hay pisos que enviar con estos criterios.", "error")
         return RedirectResponse(back, status_code=303)
@@ -115,9 +118,9 @@ async def refresh(request: Request, user: User = Depends(require_user), db: Sess
     except forms.FormError as exc:
         raise HTTPException(status_code=404) from exc
     criteria = own_search(db, user, search_id) if search_id else user.preference
-    areas = criteria_lib.area_keys(criteria) if criteria else []
+    areas = criteria_lib.search_areas(criteria)
     back = f"/pisos?b={search_id}" if search_id else "/pisos"
-    if not areas:
+    if not criteria_lib.has_territory(criteria):
         flash(request, "Primero elige en qué zonas buscas.", "error")
         return RedirectResponse("/busqueda", status_code=303)
     queued = request.app.state.worker.enqueue_stale(db, areas, USER_REFRESH_HOURS, "user")
@@ -131,7 +134,7 @@ async def refresh(request: Request, user: User = Depends(require_user), db: Sess
 
 @router.get("/api/rastreo")
 def crawl_progress(areas: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)) -> dict:
-    status = crawl_status(db, [a for a in areas.split(",") if a])
+    status = crawl_status(db, None if areas == "*" else [a for a in areas.split(",") if a])
     return {"pending": status["pending"]}
 
 

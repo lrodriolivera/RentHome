@@ -33,3 +33,39 @@ document.addEventListener("click", async (event) => {
   };
   window.setTimeout(poll, POLL_MS);
 })();
+
+// Autocompletar municipios (campos con data-municipios). En los de varios valores, solo se
+// completa el último trozo tras la coma.
+(() => {
+  const DELAY_MS = 200;
+  document.querySelectorAll("input[data-municipios]").forEach((input) => {
+    const list = document.getElementById(input.getAttribute("list"));
+    if (!list) return;
+    const single = input.hasAttribute("data-single");
+    let timer = null;
+    let lastQuery = "";
+    input.addEventListener("input", () => {
+      window.clearTimeout(timer);
+      const parts = input.value.split(",");
+      const term = (single ? input.value : parts[parts.length - 1]).trim();
+      if (term.length < 2 || term === lastQuery) return;
+      timer = window.setTimeout(async () => {
+        lastQuery = term;
+        try {
+          const response = await fetch(`/api/municipios?q=${encodeURIComponent(term)}`, { cache: "no-store" });
+          if (!response.ok) return;
+          const towns = await response.json();
+          const prefix = single ? "" : parts.slice(0, -1).map((p) => p.trim()).filter(Boolean).join(", ");
+          list.replaceChildren(...towns.map((town) => {
+            const option = document.createElement("option");
+            option.value = prefix ? `${prefix}, ${town.label}` : town.label;
+            option.textContent = `${town.population.toLocaleString("es-ES")} hab.`;
+            return option;
+          }));
+        } catch (error) {
+          // sin conexión: el campo sigue funcionando como texto libre
+        }
+      }, DELAY_MS);
+    });
+  });
+})();

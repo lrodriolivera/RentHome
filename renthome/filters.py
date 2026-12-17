@@ -38,17 +38,18 @@ def evaluate(d: dict, criteria: dict, long_term_section: bool) -> tuple[bool, li
     full = title + " " + norm(d.get("snippet", ""))
     for place in criteria.get("exclude_places", []):
         if norm(place) in full:
-            return False, [f"fuera de Ibiza: {place}"], 0
+            return False, [f"fuera de la zona: {place}"], 0
 
     term = d.get("term", "unknown")
     if term == "seasonal":
         return False, ["temporada / no anual"], 0
-    if term == "unknown" and not long_term_section:
+    if term == "unknown" and not long_term_section and not criteria.get("accept_unknown_term"):
         return False, ["no consta que sea anual"], 0
     if term == "mixed":
         notes.append("⚠️ menciona anual y temporada: confirmar contrato")
     if term == "unknown":
-        notes.append("sección de alquiler anual de la inmobiliaria")
+        notes.append("sección de alquiler anual de la inmobiliaria" if long_term_section
+                     else "no indica la duración: confirmar que es anual")
 
     price = effective_price(d)
     max_price = criteria.get("max_price", 2000)
@@ -64,7 +65,7 @@ def evaluate(d: dict, criteria: dict, long_term_section: bool) -> tuple[bool, li
         notes.append("precio no publicado: consultar")
     elif price > max_price:
         return False, [f"precio {price} € > {max_price} €"], 0
-    elif price < 300:
+    elif price < criteria.get("min_price", 300):
         return False, [f"precio sospechoso ({price} €)"], 0
 
     beds = d.get("bedrooms")

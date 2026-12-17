@@ -1,13 +1,29 @@
 {# Campos comunes de una búsqueda. Espera `values` y `show_profile_fields`. #}
-{% set areas = (values.areas or "").split(",") %}{% set types = (values.property_types or "").split(",") %}{% set services = (values.wanted_services or "").split(",") %}
+{% set areas = (values.areas or "").split(",") %}{% set regions = (values.regions or "").split(",") %}{% set types = (values.property_types or "").split(",") %}{% set services = (values.wanted_services or "").split(",") %}
   <section class="form-section">
-    <header><h2>Dónde</h2><p>Elige una o varias zonas. Puedes afinar con barrios o pueblos.</p></header>
+    <header><h2>Dónde</h2><p>Toda España, comunidades enteras, provincias o pueblos concretos. Puedes combinarlos.</p></header>
     <div class="fields">
-      <div class="field wide"><span class="label">Zonas</span>
-        <div class="checks">{% for k, v in catalog.AREAS.items() %}
-          <label class="check"><input type="checkbox" name="areas" value="{{ k }}"{% if k in areas %} checked{% endif %}><span>{{ v }}</span></label>{% endfor %}</div></div>
-      <div class="field wide"><label for="zones">Barrios o pueblos preferidos</label>
-        <input id="zones" name="zones" type="text" maxlength="300" placeholder="Santa Eulària, Jesús, Gràcia, Poblenou…" value="{{ values.zones }}"></div>
+      <div class="field wide"><label class="check check-strong"><input type="checkbox" name="all_spain" value="1"{% if values.all_spain %} checked{% endif %}><span>Toda España</span></label>
+        <span class="hint">Si lo marcas, no hace falta elegir zonas: se buscan pisos en todas las inmobiliarias de la plataforma.</span></div>
+      <div class="field wide"><span class="label">Comunidades y provincias</span>
+        <div class="regions">{% for region, label, zones in territory_groups %}{% set picked = region in regions or (zones|map(attribute=0)|select("in", areas)|list) %}
+          <details class="region"{% if picked %} open{% endif %}>
+            <summary><span>{{ label }}</span>{% if region in regions or (zones|length == 1 and picked) %}<span class="tag ok">entera</span>{% elif picked %}<span class="tag">{{ zones|map(attribute=0)|select("in", areas)|list|length }}</span>{% endif %}</summary>
+            <div class="checks">
+              <label class="check"><input type="checkbox" name="regions" value="{{ region }}"{% if region in regions or (zones|length == 1 and zones[0][0] in areas) %} checked{% endif %}><span>Toda la comunidad</span></label>
+              {% if zones|length > 1 %}{% for k, v in zones %}<label class="check"><input type="checkbox" name="areas" value="{{ k }}"{% if k in areas %} checked{% endif %}><span>{{ v }}</span></label>{% endfor %}{% endif %}
+            </div>
+          </details>{% endfor %}</div></div>
+      <div class="field wide"><label for="municipalities">Pueblos o ciudades concretos</label>
+        <input id="municipalities" name="municipalities" type="text" maxlength="1200" autocomplete="off" list="municipios-lista"
+               data-municipios placeholder="Escribe y elige: Allepuz (Teruel), Cangas del Narcea (Asturias)…" value="{{ municipality_names(values) }}">
+        <datalist id="municipios-lista"></datalist>
+        <span class="hint">Separa varios con comas. Si solo eliges pueblos, se buscan pisos únicamente en ellos.</span></div>
+      <div class="field"><label for="max_population">Tamaño del municipio</label>
+        <select id="max_population" name="max_population">{% for k, v in catalog.POPULATION_LIMITS.items() %}<option value="{{ k }}"{% if (values.max_population or '')|string == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+        <span class="hint">Según el padrón del INE (1 de enero de 2026).</span></div>
+      <div class="field wide"><label for="zones">Barrios o pueblos preferidos (salen primero)</label>
+        <input id="zones" name="zones" type="text" maxlength="300" placeholder="Santa Eulària, Gràcia, Sierra de Gata…" value="{{ values.zones }}"></div>
     </div>
   </section>
 

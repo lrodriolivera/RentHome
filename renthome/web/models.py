@@ -104,6 +104,11 @@ class CriteriaColumns:
     # servicios deseados cerca (claves de catalog.SERVICES); opcionales, por eso admiten nulos
     wanted_services: Mapped[str | None] = mapped_column(String(160), nullable=True)
     services_required: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # True: ocultar los que no los tengan
+    # España rural: comunidades enteras, toda España, municipios concretos y tamaño máximo del pueblo
+    regions: Mapped[str | None] = mapped_column(String(200), nullable=True)         # claves de catalog.REGIONS
+    all_spain: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    municipalities: Mapped[str | None] = mapped_column(String(400), nullable=True)  # códigos INE separados por coma
+    max_population: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class SearchPreference(CriteriaColumns, Base):
@@ -183,6 +188,8 @@ class Agency(Base):
     last_status: Mapped[str] = mapped_column(String(200), default="")    # "" = bien; si no, el problema
     last_found: Mapped[int] = mapped_column(Integer, default=0)
     consecutive_failures: Mapped[int] = mapped_column(Integer, default=0)
+    phone: Mapped[str | None] = mapped_column(String(40), nullable=True)     # contacto general de la inmobiliaria
+    email: Mapped[str | None] = mapped_column(String(254), nullable=True)
 
     listings: Mapped[list["Listing"]] = relationship(back_populates="agency", cascade="all, delete-orphan")
 
@@ -227,6 +234,9 @@ class Listing(Base):
     ai_summary: Mapped[str] = mapped_column(String(400), default="")
     ai_requirements: Mapped[str] = mapped_column(String(400), default="")
     ai_flags: Mapped[str] = mapped_column(String(300), default="")
+    municipality: Mapped[str | None] = mapped_column(String(5), nullable=True, index=True)  # código INE
+    contact_phone: Mapped[str | None] = mapped_column(String(40), nullable=True)   # de la propia ficha
+    contact_email: Mapped[str | None] = mapped_column(String(254), nullable=True)
 
     agency: Mapped[Agency] = relationship(back_populates="listings")
 
@@ -259,6 +269,7 @@ class UserListing(Base):
     fit_reason: Mapped[str] = mapped_column(String(400), default="")   # en desuso: ahora va cifrado
     fit_reason_enc: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     draft_message_enc: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    contacted_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class AgencyCandidate(Base):
@@ -321,3 +332,55 @@ class AppState(Base):
 
     key: Mapped[str] = mapped_column(String(40), primary_key=True)
     value: Mapped[str] = mapped_column(String(200), default="")
+
+
+class Program(Base):
+    """Oportunidad para vivir en un pueblo: vivienda municipal, ayuda, ventaja fiscal, programa de acogida…
+
+    Sin datos personales. Sale del archivo semilla (investigación verificada) o de las fuentes
+    que se revisan cada semana (Base de Datos Nacional de Subvenciones, BOP).
+    """
+    __tablename__ = "programs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(120), unique=True)          # id estable (semilla) o «bdns:123»
+    name: Mapped[str] = mapped_column(String(300))
+    kind: Mapped[str] = mapped_column(String(20), index=True)           # catalog.PROGRAM_KINDS
+    level: Mapped[str] = mapped_column(String(12))                      # catalog.PROGRAM_LEVELS
+    region: Mapped[str] = mapped_column(String(20), default="", index=True)
+    province: Mapped[str] = mapped_column(String(2), default="", index=True)
+    municipality: Mapped[str] = mapped_column(String(5), default="", index=True)
+    promoter: Mapped[str] = mapped_column(String(200), default="")
+    summary: Mapped[str] = mapped_column(Text, default="")
+    requirements: Mapped[str] = mapped_column(Text, default="")
+    aid: Mapped[str] = mapped_column(String(400), default="")
+    housing: Mapped[str] = mapped_column(String(400), default="")
+    employment: Mapped[str] = mapped_column(String(300), default="")
+    max_age: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    needs_children: Mapped[bool] = mapped_column(Boolean, default=False)
+    max_population: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    newcomer_ok: Mapped[str] = mapped_column(String(8), default="unknown")   # yes | no | unknown
+    status: Mapped[str] = mapped_column(String(14), default="no_verificado", index=True)
+    opens: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    deadline: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    url: Mapped[str] = mapped_column(String(500), default="")
+    contact_url: Mapped[str] = mapped_column(String(500), default="")
+    contact_email: Mapped[str] = mapped_column(String(254), default="")
+    contact_phone: Mapped[str] = mapped_column(String(40), default="")
+    source: Mapped[str] = mapped_column(String(300), default="")
+    origin: Mapped[str] = mapped_column(String(10), default="seed")     # seed | bdns | bop | admin
+    verified_at: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    reviewed: Mapped[bool] = mapped_column(Boolean, default=False)      # revisado por el administrador
+    first_seen: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class UserProgram(Base):
+    """Lo que cada usuario ha hecho con una oportunidad: guardarla, descartarla o marcarla como contactada."""
+    __tablename__ = "user_programs"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    program_id: Mapped[int] = mapped_column(ForeignKey("programs.id", ondelete="CASCADE"), primary_key=True)
+    state: Mapped[str] = mapped_column(String(8), default="")           # "" | saved | hidden
+    contacted_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)

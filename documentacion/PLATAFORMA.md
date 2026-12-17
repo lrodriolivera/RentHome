@@ -1,7 +1,8 @@
 # RentHome — plataforma multiusuario
 
-Buscador privado de **alquiler de larga duración** en **Baleares y Barcelona** que lee directamente
-las webs de **inmobiliarias locales** (nunca portales como Idealista o Fotocasa).
+Buscador privado de **alquiler de larga duración** en **toda España** —empezó por Baleares y Barcelona—
+que lee directamente las webs de **inmobiliarias locales** (nunca portales como Idealista o Fotocasa), y
+guía para **irse a vivir a un pueblo**: viviendas municipales, ayudas, ventajas fiscales y programas de acogida.
 
 ## Qué hace
 
@@ -14,6 +15,37 @@ las webs de **inmobiliarias locales** (nunca portales como Idealista o Fotocasa)
 | Botón «Buscar ahora», guardar y descartar pisos | Registro de actividad |
 | IA local: resumen del anuncio, requisitos, alertas, encaje y borrador de mensaje | |
 | Descargar o borrar todos sus datos (RGPD) | |
+
+## España rural
+
+| Pantalla | Qué ofrece |
+|---|---|
+| **Qué busco** | Toda España, comunidades enteras, provincias, pueblos concretos (autocompletado con los 8.132 municipios del INE) y tamaño máximo del municipio |
+| **Toda España a mi medida** | Crea una búsqueda nacional con el presupuesto (35 % de los ingresos), las habitaciones (según la familia), mascotas y colegio cerca sacados del perfil |
+| **Vivir en un pueblo** (`/pueblos`) | Oportunidades filtradas por comunidad, provincia, ayuntamiento, tipo y quién las ofrece; por defecto solo las de tus zonas y las que tu perfil cumple (edad, hijos, tamaño del pueblo) |
+| **Municipios** (`/municipios`) | Buscador de municipios por comunidad, provincia y tamaño, con sus pisos y oportunidades; ficha de cada pueblo con todo lo que aplica (municipal, provincial, autonómico, estatal e incentivos fiscales por tamaño) |
+| **Contactar** | En cada piso y cada oportunidad: llamar, WhatsApp (si es móvil) y correo con un mensaje ya redactado con el perfil; se puede marcar como contactado. La plataforma no envía nada por el usuario |
+| **Administración → Oportunidades** | Lo detectado automáticamente, con estado y «admite recién llegados» editables, y botón para revisar las fuentes en el momento |
+
+Datos:
+
+- `renthome/web/data/municipios.csv` — padrón del INE a 1-1-2026 (tabla 29005). Se actualiza con
+  `python -m renthome.web.cli actualizar-municipios`.
+- `renthome/web/data/programas.yaml` — 195 oportunidades verificadas a mano (informe
+  `reports/Repoblación rural y vivienda en España.md`). Al arrancar se añaden las nuevas y se actualizan las
+  que el administrador no ha revisado.
+- `renthome/web/data/inmobiliarias_rurales.yaml` — inmobiliarias de pueblos probadas una a una.
+
+Renovación semanal (automática, la primera al arrancar):
+
+1. Base de Datos Nacional de Subvenciones: convocatorias para particulares sobre vivienda, despoblación y
+   nuevos pobladores (la primera vez, medio año atrás).
+2. BOP de Soria: licitaciones de alquiler de vivienda municipal (texto sacado del PDF: municipio, renta, plazo,
+   teléfono, si prioriza familias o exige empadronamiento previo).
+3. Las de plazo vencido pasan a «cerrado»; a los anuncios sin municipio se les busca.
+4. Aviso por correo (si hay SMTP) a quien tenga avisos activos con las oportunidades nuevas de sus zonas.
+
+Lo detectado automáticamente se marca así en pantalla: está resumido con reglas y hay que confirmarlo en la fuente.
 
 ## Cómo funciona
 
@@ -82,6 +114,9 @@ docker run --rm -v "$PWD/renthome:/app/renthome:ro" -v "$PWD/tools:/app/tools:ro
 
 - Los datos se extraen automáticamente: siempre hay que confirmar precio, contrato y disponibilidad con la inmobiliaria.
 - Algunas webs bloquean el acceso automático; se respeta y aparecen como «fallo» en el panel.
+- De los boletines provinciales solo se lee el de Soria (el único probado); el resto de provincias llega por la BDNS
+  o por la semilla. Añadir otro BOP es escribir su función en `opportunity_sources.py`.
+- El municipio de un anuncio se deduce del texto; si no aparece, el piso sale con «tamaño del pueblo sin confirmar».
 - El descubrimiento parte de sugerencias de la IA (puede proponer webs que no existen: se descartan al verificarlas).
 - Los imprescindibles (parking, ascensor, terraza) suben arriba los anuncios que los mencionan; no descartan
   los que no dicen nada, porque muchas fichas no lo indican.
