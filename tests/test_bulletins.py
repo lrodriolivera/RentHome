@@ -216,3 +216,97 @@ def test_teruel_splits_date_windows_until_results_fit_in_one_page(monkeypatch):
     found = Teruel()._window(None, "vivienda", dt.date(2026, 12, 1), dt.date(2026, 12, 30))
     assert len({n.key for n in found}) == 30          # ningún día se pierde
     assert len(calls) > 1 and calls[0] == (dt.date(2026, 12, 1), dt.date(2026, 12, 30))   # se partió el mes
+
+
+SUMMARY_XML = """<sumario><meta><fechaPub>miércoles 16 de diciembre de 2026</fechaPub></meta><diario nbo="239">
+<administracion nombre="Administración Local"><seccion nombre="Ayuntamientos"><entidad nombre="Almudévar">
+<anuncio><numero>5841</numero><titulo>Convocatoria para el arrendamiento de vivienda municipal</titulo>
+<url>https://bopadm.dphuesca.es/publica/buscador-anuncios/anuncio/Convocatoria/</url></anuncio></entidad></seccion>
+<seccion nombre="Comarcas"><entidad nombre="Sobrarbe"><anuncio><titulo>Presupuesto</titulo>
+<url>https://bopadm.dphuesca.es/publica/buscador-anuncios/anuncio/Presupuesto/</url></anuncio></entidad></seccion>
+</administracion></diario></sumario>"""
+
+
+class _Page:
+    def __init__(self, status: int, text: str = ""):
+        self.status_code, self.text, self.content = status, text, text.encode()
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            import requests
+            raise requests.HTTPError(response=self)
+
+
+def test_daily_summary_reads_each_weekday_and_skips_days_without_bulletin(monkeypatch):
+    from renthome.web import bulletins
+    asked = []
+
+    def fake_get(session, url, **kw):
+        asked.append(url)
+        if "BOP-15-12-2026" in url:
+            return _Page(404)                         # festivo: no hubo boletín
+        if "BOP-16-12-2026" in url:
+            return _Page(200, '<a href="x/exportar-sumario.jsp?bop=0562476d-f88d-11f1-87c8-00163e2193df&formato=xml">')
+        if "exportar-sumario" in url:
+            return _Page(200, SUMMARY_XML)
+        return _Page(200, "<html>boletín sin sumario enlazado</html>")
+
+    monkeypatch.setattr(bulletins, "get", fake_get)
+    monkeypatch.setattr(bulletins, "pause", lambda *a: None)
+    notices = bulletins.Huesca().find(None, dt.date(2026, 12, 12), dt.date(2026, 12, 16))
+    days = [u for u in asked if "BOP-" in u]
+    assert len(days) == 3 and not any("BOP-13-12" in u or "BOP-12-12" in u for u in days)   # sin fin de semana
+    first = notices[0]
+    assert first.key == "bop22:2026-5841" and first.published == dt.date(2026, 12, 16)
+    assert first.url.startswith("https://bop.dphuesca.es/")        # dirección pública, no la de administración
+    assert first.title.endswith("(Ayuntamiento de Almudévar)")
+    assert notices[1].key.startswith("bop22:") and notices[1].title.endswith("(Sobrarbe)")   # sin número: huella
+    assert [n.key for n in notices if bulletins.Huesca().wanted(n)] == ["bop22:2026-5841"]
+
+
+def test_cuenca_titles_without_the_word_housing_are_still_considered():
+    from renthome.web.bulletins import Cuenca
+    cuenca = Cuenca()
+
+    def notice(title):
+        return Notice(key="bop16:1-1", url="u", title=title)
+
+    assert cuenca.wanted(notice("Licitación para arrendamiento de bien inmueble en la C/ San Antonio (Ayuntamiento de Torralba)"))
+    assert not cuenca.wanted(notice("Bases convocatoria bolsa de trabajo por concurso de 1 plaza (Ayuntamiento de Uclés)"))
+    assert not cuenca.wanted(notice("Ordenanza reguladora del alquiler de viviendas sociales (Ayuntamiento de Tarancón)"))
+
+
+def test_lease_of_a_property_whose_use_is_housing_counts_as_housing():
+    text = """Publicado el 11 de diciembre de 2026
+AYUNTAMIENTO DE TORRALBA
+ANUNCIO
+Se efectúa convocatoria del concurso para arrendamiento de bien inmueble:
+Localización CALLE SAN ANTONIO 2
+Clase: VIVIENDA
+Uso: VIVIENDA
+El plazo para la presentación de ofertas será de 15 DIAS HABILES."""
+    program = sources.bop_program(text, "https://bop.test/31.pdf", dt.date(2026, 12, 11), TODAY, "16", "BOP de Cuenca")
+    assert program is not None and program["name"].endswith("Torralba")
+
+
+def test_rent_with_decimal_point_is_not_read_as_thousands():
+    assert sources._monthly_rent("Vivienda sita en Plaza Cortes de Aragón nº2: 432.47 euros mensuales.") == 432
+    assert sources._monthly_rent("renta de 1.200 euros anuales") == 100
+
+
+def test_village_council_is_not_mistaken_for_the_provincial_capital():
+    text = """Publicado el 11 de noviembre de 2026
+JUNTA VECINAL DE CIGUERA
+JUNTA VECINAL DE CIGUERA (León)
+Convocatoria de concurso para el arrendamiento de vivienda. Precio al alza: 450,00 € mensuales"""
+    program = sources.bop_program(text, "https://bop.test/c", dt.date(2026, 11, 11), TODAY, "24", "BOP de León")
+    assert program is not None and not program["municipality"]
+    assert program["name"].endswith("un municipio de León")
+
+
+def test_awards_and_delegations_are_not_offers():
+    from renthome.web.bulletins import promising
+    for title in ("Adjudicación del arrendamiento de 7 viviendas (Ayuntamiento de Jaca)",
+                  "Delegación especial de competencias para el arrendamiento de vivienda municipal (Ayuntamiento de Ansó)"):
+        assert not promising(Notice(key="k", url="u", title=title))
+    assert promising(Notice(key="k", url="u", title="Convocatoria por adjudicación directa del arrendamiento de vivienda"))

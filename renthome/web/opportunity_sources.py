@@ -276,12 +276,13 @@ def _bop_town(text: str, province: str) -> territory.Municipality | None:
             continue
         issuer = re.match(r"(?:AYUNTAMIENTO|CONCELLO|AJUNTAMENT) D[EO]L?\s+(.+)$", line)
         town = _exact_town(issuer.group(1), province) if issuer else None
-        town = town or territory.detect([line], {province})
+        # «JUNTA VECINAL DE CIGUERA (León)»: el paréntesis es la provincia, no el municipio
+        town = town or territory.detect([re.sub(r"\([^)]{0,40}\)", " ", line)], {province})
         if town is not None:
             return town
     # sin cabecera reconocible: se busca en el cuerpo, quitando las menciones al propio boletín
     body = re.sub(r"(Bolet[ií]n Oficial de la )?Provincia de \w+|Diputaci[oó]n Provincial de \w+|"
-                  r"Deputaci[oó]n Provincial de \w+|Principado de Asturias", " ", text[:2000])
+                  r"Deputaci[oó]n Provincial de \w+|Principado de Asturias|\([^)]{0,40}\)", " ", text[:2000])
     return territory.detect([body], {province})
 
 
@@ -289,7 +290,9 @@ def _bop_town(text: str, province: str) -> territory.Municipality | None:
 HOUSING_RE = re.compile(r"(arrendamiento|alquiler|arrendar|arrendamento|aluguer|alugamento) de (una |la |las |dos |tres |"
                         r"unha |a |as )?vivi?endas?|vivi?endas? (de titularidad |de propiedade? )?municipal|"
                         r"vivi?endas? (de promocion publica |sociales? |protexidas? |protegidas? )?en regimen de "
-                        r"(arrendamiento|alquiler|arrendamento|aluguer)")
+                        r"(arrendamiento|alquiler|arrendamento|aluguer)|"
+                        # ficha del inmueble en un concurso de arrendamiento («Clase: VIVIENDA … Uso: VIVIENDA»)
+                        r"\b(clase|uso|destino)\s*:?\s*(de |a )?vivienda\b")
 OTHER_BODY_RE = re.compile(r"diputacion|deputacion|administracion del estado|ministerio|junta de|xunta de|"
                            r"comunidad autonoma|confederacion|consejeria|conselleria")
 UNTIL_RE = re.compile(r"(?:hasta|ata) (?:las [\d:.h ]+ del |el (?:día )?|o (?:día )?)?(\d{1,2} de \w+ de \d{4})", re.I)
@@ -324,7 +327,11 @@ def _monthly_rent(flat: str) -> int | None:
     money = RENT_RE.search(flat)
     if not money:
         return None
-    amount = float(money.group(1).replace(".", "").replace(",", "."))
+    number = money.group(1)
+    if re.fullmatch(r"\d+\.\d{1,2}", number):
+        amount = float(number)                    # «432.47 euros»: punto decimal, no de millares
+    else:
+        amount = float(number.replace(".", "").replace(",", "."))
     yearly = money.group(2).lower().startswith(("anua", "al a", "ao a"))
     return round(amount / 12 if yearly else amount)
 
@@ -428,7 +435,7 @@ def refresh_bulletin(db: Session, session: requests.Session, today: dt.date, bul
         return result
     known_keys = set(db.scalars(select(Program.key).where(Program.origin == "bop")))
     known_urls = set(db.scalars(select(Program.url).where(Program.origin == "bop")))
-    fresh = [n for n in notices if n.key not in known_keys and n.url not in known_urls and promising(n)]
+    fresh = [n for n in notices if n.key not in known_keys and n.url not in known_urls and bulletin.wanted(n)]
     for notice in fresh[:MAX_BOP_NOTICES]:
         try:
             text = bulletin.text(session, notice)

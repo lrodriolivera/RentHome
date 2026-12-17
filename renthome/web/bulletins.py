@@ -10,11 +10,13 @@ es común y vive en `opportunity_sources.bop_program`.
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import html as htmllib
 import io
 import logging
 import re
 import time
+import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 from dataclasses import dataclass
 from urllib import robotparser
@@ -52,6 +54,10 @@ class Bulletin:
     def text(self, session: requests.Session, notice: Notice) -> str:
         raise NotImplementedError
 
+    def wanted(self, notice: Notice) -> bool:
+        """¿Merece descargarse? Por defecto, si el título parece una oferta de vivienda."""
+        return promising(notice)
+
     @property
     def key_prefix(self) -> str:
         return f"bop{self.province}:"
@@ -61,7 +67,7 @@ class Bulletin:
 TITLE_HOUSING_RE = re.compile(r"vivi?endas?|inquilin", re.I)
 TITLE_ACTION_RE = re.compile(r"arrend|alquil|alug|inquilin|adjudic|selecci|concurso|subasta|licita", re.I)
 # normas, no ofertas: regulan el alquiler municipal pero no abren plazo para pedir una vivienda
-TITLE_REGULATION_RE = re.compile(r"ordenanza|reglamento|regulamento|aprobaci[oó]n (inicial|definitiva)|"
+TITLE_REGULATION_RE = re.compile(r"^adjudicaci|delegaci|ordenanza|reglamento|regulamento|aprobaci[oó]n (inicial|definitiva)|"
                                  r"compra-?venta|enajenaci|subvenci|listado|lista (provisional|definitiva)|"
                                  r"admitid|excluid|baremad", re.I)
 
@@ -584,5 +590,167 @@ class Caceres(Bulletin):
         return dated(f"{entity.upper()}\n{html_text(str(item.get('contenidoHtml') or ''))}", notice.published)
 
 
+# ---------- Huesca y León (mismo programa: sumario diario en XML) ----------
+
+def weekdays(since: dt.date, until: dt.date) -> Iterator[dt.date]:
+    """Días de lunes a viernes, del más reciente al más antiguo (los BOP no salen en fin de semana)."""
+    day = until
+    while day >= since:
+        if day.weekday() < 5:
+            yield day
+        day -= dt.timedelta(days=1)
+
+
+class DailySummary(Bulletin):
+    """Su buscador solo funciona con JavaScript (y da error 500), pero cada boletín diario tiene
+    una página con dirección predecible y un sumario en XML: entidad, título y página de cada anuncio.
+    El texto del anuncio solo está en PDF."""
+    base = ""
+    host_aliases: tuple[str, ...] = ()    # otros dominios con los que el sumario enlaza los anuncios
+    day_url = "/publica/consulta-de-bops/buscador/BOP-{day:%d-%m-%Y}/"
+    summary_url = "/system/modules/com.saga.inpro.theme.bop/elements/exportar-sumario.jsp?bop={uuid}&formato=xml"
+    uuid_re = re.compile(r"exportar-sumario\.jsp\?bop=([0-9a-f-]{36})|"
+                         r"Documentos-BOPs-en-PDF/bop-\d\d_\d\d_\d{4}-([0-9a-f-]{36})")
+    pdf_re = re.compile(r'href="(/export/sites/bop/\.galleries/Documentos-Anuncios-en-PDF/[^"]+\.pdf)"')
+
+    def _summary(self, session, day: dt.date) -> ET.Element | None:
+        try:
+            page = get(session, self.base + self.day_url.format(day=day)).text
+        except requests.HTTPError as exc:
+            if exc.response is not None and exc.response.status_code == 404:
+                return None          # ese día no hubo boletín (festivo)
+            raise
+        pause()
+        match = self.uuid_re.search(page)
+        if not match:
+            return None
+        xml = get(session, self.base + self.summary_url.format(uuid=match.group(1) or match.group(2))).content
+        pause()
+        return ET.fromstring(xml)
+
+    def _public(self, url: str) -> str:
+        for alias in self.host_aliases:
+            url = url.replace(alias, self.base)
+        return url
+
+    def find(self, session, since, until):
+        notices = []
+        for day in weekdays(since, until):
+            root = self._summary(session, day)
+            if root is None:
+                continue
+            for section in root.iter("seccion"):
+                town_hall = section.get("nombre", "").lower() == "ayuntamientos"
+                for entity in section.iter("entidad"):
+                    name = " ".join(entity.get("nombre", "").split())
+                    if town_hall and not name.lower().startswith("ayuntamiento"):
+                        name = f"Ayuntamiento de {name}"      # Huesca pone solo el nombre del municipio
+                    for item in entity.iter("anuncio"):
+                        url = self._public((item.findtext("url") or "").strip())
+                        if not url:
+                            continue
+                        number = (item.findtext("numero") or "").strip()
+                        ident = f"{day.year}-{number}" if number else hashlib.sha1(url.encode()).hexdigest()[:16]
+                        title = " ".join((item.findtext("titulo") or "").split())
+                        notices.append(Notice(key=f"{self.key_prefix}{ident}", url=url, published=day,
+                                              title=f"{title} ({name})"[:300]))
+        return unique(notices)
+
+    def text(self, session, notice):
+        page = get(session, notice.url).text
+        pause()
+        pdf = self.pdf_re.search(page)
+        if not pdf:
+            return ""
+        data = get(session, self.base + pdf.group(1)).content
+        pause()
+        entity = notice.title.rsplit("(", 1)[-1].rstrip(")")
+        # el pie de cada página trae el teléfono del propio boletín: no es el del ayuntamiento
+        body = "\n".join(line for line in pdf_text(data).splitlines() if "Depósito Legal" not in line)
+        return dated(f"{entity.upper()}\n{body}", notice.published)
+
+
+class Huesca(DailySummary):
+    province, name = "22", "BOP de Huesca"
+    base = "https://bop.dphuesca.es"
+    host_aliases = ("https://bopadm.dphuesca.es",)
+
+
+class Leon(DailySummary):
+    province, name = "24", "BOP de León"
+    base = "https://bop.dipuleon.es"
+
+
+# ---------- Cuenca ----------
+
+# en Cuenca los títulos no siempre dicen «vivienda»: «Licitación para arrendamiento de bien inmueble…»
+CUENCA_TITLE_RE = re.compile(r"vivi?endas?|inmueble|\bcasas?\b|\bbien(es)?\b", re.I)
+CUENCA_ACTION_RE = re.compile(r"arrend|alquil|inquilin", re.I)
+
+
+class Cuenca(Bulletin):
+    """Portal Liferay de la Diputación. El buscador devuelve boletines enteros (no anuncios) que contienen
+    la palabra; en la página de cada boletín salen organismo, título y PDF de cada anuncio."""
+    province, name = "16", "BOP de Cuenca"
+    base = "https://www.dipucuenca.es"
+    portlet = "as_asac_bulletins_web_BulletinsWebPortlet_INSTANCE_LuthFM11tPwH"
+    words = ("arrendamiento", "alquiler")
+    per_page, max_pages = 60, 5
+    bulletin_re = re.compile(r'articleId=(\d+)" title="Ir a \w+, (\d{1,2}) de (\w+) (\d{4})"')
+    item_re = re.compile(r'<div class="h5 title-wrapper">([^<]*)</div>|'
+                         r'<a class="document document-pdf[^"]*" href="(/documents/\d+/(\d+)/(\d+)\.pdf/[^"]+)" '
+                         r'title="([^"]*)"')
+
+    def _bulletins(self, session, word: str, since: dt.date, until: dt.date) -> dict[str, dt.date]:
+        found: dict[str, dt.date] = {}
+        for page in range(1, self.max_pages + 1):
+            # todos los filtros en la dirección: Liferay guarda los anteriores en la sesión
+            html = get(session, self.base + "/boletin", params={
+                "p_p_id": self.portlet, "p_p_lifecycle": 0, "p_p_state": "normal", "p_p_mode": "view",
+                "p_r_p_searchText": word, "p_r_p_dateFrom": since.isoformat(), "p_r_p_dateTo": until.isoformat(),
+                "p_r_p_searchByRelatedContent": "true", "p_r_p_searchByTitle": "false", "p_r_p_categoryIds": "",
+                f"_{self.portlet}_delta": self.per_page, f"_{self.portlet}_cur": page,
+                f"_{self.portlet}_resetCur": "false"}).text
+            pause()
+            rows = self.bulletin_re.findall(html)
+            for article, day, month, year in rows:
+                if month.lower() in SPANISH_MONTHS:
+                    found[article] = dt.date(int(year), SPANISH_MONTHS.index(month.lower()) + 1, int(day))
+            if len(rows) < self.per_page:
+                break
+        return found
+
+    def find(self, session, since, until):
+        bulletins: dict[str, dt.date] = {}
+        for word in self.words:
+            bulletins |= self._bulletins(session, word, since, until)
+        notices = []
+        for article, published in sorted(bulletins.items(), key=lambda item: item[1], reverse=True):
+            html = get(session, self.base + "/boletin", params={
+                "p_p_id": self.portlet, "p_p_lifecycle": 0, f"_{self.portlet}_mvcPath": "/publisher/detail.jsp",
+                f"_{self.portlet}_articleId": article}).text
+            pause()
+            organism = ""
+            for heading, path, folder, number, title in self.item_re.findall(html):
+                if heading:
+                    organism = " ".join(htmllib.unescape(heading).split()).rstrip(".")
+                    continue
+                notices.append(Notice(key=f"{self.key_prefix}{folder}-{number}", url=self.base + htmllib.unescape(path),
+                                      published=published,
+                                      title=f"{' '.join(htmllib.unescape(title).split())} ({organism})"[:300]))
+        return unique(notices)
+
+    def wanted(self, notice):
+        title = notice.title
+        return bool(CUENCA_ACTION_RE.search(title) and CUENCA_TITLE_RE.search(title)
+                    and not TITLE_REGULATION_RE.search(title))
+
+    def text(self, session, notice):
+        data = get(session, notice.url).content
+        pause()
+        organism = notice.title.rsplit("(", 1)[-1].rstrip(")")
+        return dated(f"{organism.upper()}\n{pdf_text(data)}", notice.published)
+
+
 BULLETINS: tuple[Bulletin, ...] = (Soria(), Ourense(), Guadalajara(), Zaragoza(), Teruel(), Avila(), Salamanca(),
-                                   Zamora(), Caceres())
+                                   Zamora(), Caceres(), Huesca(), Leon(), Cuenca())
