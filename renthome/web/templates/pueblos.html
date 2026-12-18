@@ -9,13 +9,13 @@
 </header>
 {{ flashes() }}
 
-<form class="panel filters" method="get" action="/pueblos">
+<form class="panel filters" method="get" action="/pueblos" data-autosubmit>
   <input type="hidden" name="enviado" value="1">
   <div class="fields">
     <div class="field"><label for="f-comunidad">Comunidad</label>
-      <select id="f-comunidad" name="comunidad"><option value="">Todas</option>{% for k, v in catalog.REGIONS.items()|sort(attribute=1) %}<option value="{{ k }}"{% if filters.region == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+      <select id="f-comunidad" name="comunidad" data-region-select><option value="">Todas</option>{% for k, v in catalog.REGIONS.items()|sort(attribute=1) %}<option value="{{ k }}"{% if filters.region == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
     <div class="field"><label for="f-provincia">Provincia</label>
-      <select id="f-provincia" name="provincia"><option value="">Todas</option>{% for code, p in provinces.items()|sort(attribute="1.1") %}<option value="{{ code }}"{% if filters.province == code %} selected{% endif %}>{{ "Barcelona" if code == "08" else p[1] }}</option>{% endfor %}</select></div>
+      <select id="f-provincia" name="provincia" data-province-select="f-comunidad"><option value="">Todas</option>{% for code, name, region in province_options %}<option value="{{ code }}" data-region="{{ region }}"{% if filters.province == code %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
     <div class="field"><label for="f-municipio">Ayuntamiento</label>
       <input id="f-municipio" name="municipio" type="text" autocomplete="off" list="municipios-lista" data-municipios data-single value="{{ municipality }}" placeholder="Escribe y elige">
       <datalist id="municipios-lista"></datalist></div>

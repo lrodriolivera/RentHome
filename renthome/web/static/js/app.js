@@ -69,3 +69,44 @@ document.addEventListener("click", async (event) => {
     });
   });
 })();
+
+// Provincia que depende de la comunidad: al elegir comunidad solo quedan sus provincias (y se
+// suelta la provincia si era de otra); al elegir provincia se marca su comunidad. Se rehacen las
+// opciones en vez de ocultarlas porque Safari no oculta <option hidden>.
+(() => {
+  document.querySelectorAll("select[data-province-select]").forEach((provinces) => {
+    const regions = document.getElementById(provinces.dataset.provinceSelect);
+    if (!regions) return;
+    const all = Array.from(provinces.options).map((option) => option.cloneNode(true));
+    const fill = () => {
+      const region = regions.value;
+      const current = provinces.value;
+      const kept = all.filter((o) => !o.value || !region || o.dataset.region === region).map((o) => o.cloneNode(true));
+      provinces.replaceChildren(...kept);
+      provinces.value = kept.some((o) => o.value === current) ? current : "";
+    };
+    regions.addEventListener("change", fill);
+    provinces.addEventListener("change", () => {
+      const chosen = provinces.selectedOptions[0];
+      if (chosen && chosen.dataset.region && regions.value !== chosen.dataset.region) {
+        regions.value = chosen.dataset.region;
+        fill();
+      }
+    });
+    fill();
+  });
+})();
+
+// Formularios de filtro que se aplican solos al cambiar un desplegable o una casilla (el texto
+// sigue necesitando Intro o el botón, para no recargar con cada letra).
+(() => {
+  document.querySelectorAll("form[data-autosubmit]").forEach((form) => {
+    form.addEventListener("change", (event) => {
+      if (event.target.matches("select, input[type=checkbox]")) {
+        const page = form.querySelector("input[name=pagina]");
+        if (page) page.remove();
+        form.requestSubmit();
+      }
+    });
+  });
+})();

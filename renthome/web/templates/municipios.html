@@ -1,49 +1,98 @@
 {% extends "base.html" %}
 {% from "_macros.html" import flashes with context %}
 {% block title %}Municipios{% endblock %}
+
+{% macro town_list(items) %}
+<ol class="town-list">{% for r in items %}{% set t = r.town %}
+  <li><a class="town-row{% if r.offers %} has-offers{% endif %}" href="/municipios/{{ t.code }}">
+    <span class="town-name"><strong>{{ t.name }}</strong>
+      <span class="town-where">{{ t.province_name }} · {{ catalog.REGIONS[t.region] }}</span></span>
+    <span class="town-pop"><strong class="num">{{ t.population|thousands }}</strong> hab. <span class="town-size size-{{ t.size }}">{{ t.size }}</span></span>
+    <span class="town-offers">
+      {% if r.listings %}<span class="badge">{{ r.listings }} {{ "piso" if r.listings == 1 else "pisos" }}</span>{% endif %}
+      {% if r.programs %}<span class="badge ok">{{ r.programs }} {{ "oportunidad" if r.programs == 1 else "oportunidades" }}</span>{% endif %}
+      {% if not r.offers %}<span class="muted small">sin ofertas ahora</span>{% endif %}
+    </span>
+  </a></li>{% endfor %}
+</ol>
+{% endmacro %}
+
 {% block content %}
 <header class="page-head">
-  <p class="eyebrow">Buscar por ayuntamiento</p>
-  <h1>Los 8.132 municipios de España, <em>con lo que ofrece cada uno.</em></h1>
-  <p>Filtra por comunidad, provincia o tamaño y mira qué pisos, viviendas municipales y ayudas hay en cada pueblo.</p>
+  <p class="eyebrow">Municipios</p>
+  <h1>Encuentra tu pueblo.</h1>
+  <p>Busca entre los 8.132 municipios de España y mira qué pisos, viviendas municipales y ayudas tiene cada uno.</p>
 </header>
 {{ flashes() }}
-<form class="panel filters" method="get" action="/municipios">
-  <div class="fields">
-    <div class="field"><label for="m-q">Nombre</label><input id="m-q" name="q" type="search" value="{{ query }}" placeholder="Allepuz, Cangas…"></div>
-    <div class="field"><label for="m-comunidad">Comunidad</label>
-      <select id="m-comunidad" name="comunidad"><option value="">Todas</option>{% for k, v in catalog.REGIONS.items()|sort(attribute=1) %}<option value="{{ k }}"{% if region == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
-    <div class="field"><label for="m-provincia">Provincia</label>
-      <select id="m-provincia" name="provincia"><option value="">Todas</option>{% for code, p in provinces.items()|sort(attribute="1.1") %}<option value="{{ code }}"{% if province == code %} selected{% endif %}>{{ "Barcelona" if code == "08" else p[1] }}</option>{% endfor %}</select></div>
-    <div class="field"><label for="m-hab">Tamaño</label>
-      <select id="m-hab" name="habitantes">{% for k, v in catalog.POPULATION_LIMITS.items() %}<option value="{{ k }}"{% if limit == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
-    <div class="field wide"><label class="check"><input type="checkbox" name="con_oferta" value="1"{% if with_offers %} checked{% endif %}><span>Solo los que tienen pisos u oportunidades ahora</span></label></div>
+
+<form class="finder" method="get" action="/municipios" role="search" data-autosubmit>
+  <div class="finder-search">
+    <label class="sr-only" for="m-q">Nombre del municipio</label>
+    <input id="m-q" name="q" type="search" value="{{ query.text }}" autocomplete="off" list="m-lista"
+           data-municipios data-single placeholder="Escribe un pueblo: Allepuz, Cangas, Sant Joan…">
+    <datalist id="m-lista"></datalist>
+    <button class="btn" type="submit">Buscar</button>
   </div>
-  <div class="row"><button class="btn" type="submit">Buscar</button></div>
+  <div class="finder-filters">
+    <div class="field"><label for="m-comunidad">Comunidad</label>
+      <select id="m-comunidad" name="comunidad" data-region-select>
+        <option value="">Toda España</option>
+        {% for k, v in catalog.REGIONS.items()|sort(attribute=1) %}<option value="{{ k }}"{% if query.region == k %} selected{% endif %}>{{ v }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label for="m-provincia">Provincia</label>
+      <select id="m-provincia" name="provincia" data-province-select="m-comunidad">
+        <option value="">Todas</option>
+        {% for code, name, region in province_options %}<option value="{{ code }}" data-region="{{ region }}"{% if query.province == code %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label for="m-hab">Tamaño</label>
+      <select id="m-hab" name="habitantes">{% for k, v in catalog.POPULATION_LIMITS.items() %}<option value="{{ k }}"{% if (query.max_population or "")|string == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="m-orden">Ordenar</label>
+      <select id="m-orden" name="orden">{% for k, v in sorts.items() %}<option value="{{ k }}"{% if query.sort == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+    <label class="check finder-toggle"><input type="checkbox" name="con_oferta" value="1"{% if query.with_offers %} checked{% endif %}><span>Solo con pisos u oportunidades</span></label>
+  </div>
 </form>
 
-{% if searched %}
+{% if query.text_too_short %}
+  <p class="notice info">Escribe al menos dos letras del nombre.</p>
+{% elif query.searched %}
+<section class="stack" aria-labelledby="resultados">
+  <div class="results-head">
+    <h2 id="resultados"><span class="num">{{ total|thousands }}</span> {{ "municipio" if total == 1 else "municipios" }}</h2>
+    {% if chips %}<div class="active-filters" aria-label="Filtros activos">
+      {% for text, params in chips %}<a class="chip-btn on" href="/municipios?{{ urlencode(params) }}" title="Quitar este filtro">{{ text }} <span aria-hidden="true">×</span><span class="sr-only">(quitar)</span></a>{% endfor %}
+      {% if chips|length > 1 %}<a class="linklike small" href="/municipios">Quitar todos</a>{% endif %}
+    </div>{% endif %}
+  </div>
   {% if rows %}
-  <p class="muted small">{{ total }} municipios{% if total > rows|length %}; se muestran los {{ rows|length }} con más actividad{% endif %}.</p>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Municipio</th><th>Provincia</th><th class="num">Habitantes</th><th class="num">Pisos</th><th class="num">Oportunidades</th></tr></thead>
-    <tbody>{% for town, listings, offers in rows %}
-      <tr><td><a href="/municipios/{{ town.code }}">{{ town.name }}</a></td><td>{{ town.province_name }}</td>
-        <td class="num">{{ town.population|thousands }}</td><td class="num">{{ listings or "" }}</td><td class="num">{{ offers or "" }}</td></tr>{% endfor %}</tbody>
-  </table></div>
-  {% else %}<p class="empty">Ningún municipio con esos filtros.</p>{% endif %}
+    {{ town_list(rows) }}
+    {% if pages > 1 %}
+    <nav class="pager" aria-label="Páginas">
+      {% if page > 1 %}<a class="btn btn-ghost btn-sm" href="/municipios?{{ urlencode(query.params(page=page - 1)) }}" rel="prev">← Anterior</a>{% else %}<span></span>{% endif %}
+      <span class="small muted">Página {{ page }} de {{ pages }}</span>
+      {% if page < pages %}<a class="btn btn-ghost btn-sm" href="/municipios?{{ urlencode(query.params(page=page + 1)) }}" rel="next">Siguiente →</a>{% else %}<span></span>{% endif %}
+    </nav>
+    {% endif %}
+  {% else %}
+    <div class="empty">
+      <p>Ningún municipio con estos filtros.</p>
+      {% if chips %}<p class="small">Prueba a quitar alguno: {% for text, params in chips %}<a href="/municipios?{{ urlencode(params) }}">{{ text }}</a>{{ ", " if not loop.last }}{% endfor %}.</p>{% endif %}
+    </div>
+  {% endif %}
+</section>
 {% else %}
-  <section class="stack">
-    <h2>Pueblos con algo ahora mismo</h2>
-    {% if highlights %}
-    <div class="table-wrap"><table>
-      <thead><tr><th>Municipio</th><th>Provincia</th><th class="num">Habitantes</th><th class="num">Pisos</th><th class="num">Oportunidades</th></tr></thead>
-      <tbody>{% for town, listings, offers in highlights %}
-        <tr><td><a href="/municipios/{{ town.code }}">{{ town.name }}</a></td><td>{{ town.province_name }}</td>
-          <td class="num">{{ town.population|thousands }}</td><td class="num">{{ listings or "" }}</td><td class="num">{{ offers or "" }}</td></tr>{% endfor %}</tbody>
-    </table></div>
-    {% else %}<p class="empty">Todavía no hay anuncios ni ofertas con municipio identificado.</p>{% endif %}
-  </section>
+<section class="stack" aria-labelledby="por-comunidad">
+  <h2 id="por-comunidad">Explora por comunidad</h2>
+  <div class="region-tiles">{% for key, name, count in regions %}
+    <a class="region-tile" href="/municipios?comunidad={{ key }}"><strong>{{ name }}</strong>
+      <span class="small {{ 'ok' if count else 'muted' }}">{% if count %}{{ count }} {{ "pueblo" if count == 1 else "pueblos" }} con ofertas{% else %}ver municipios{% endif %}</span></a>{% endfor %}
+  </div>
+</section>
+<section class="stack" aria-labelledby="con-ofertas">
+  <div class="results-head"><h2 id="con-ofertas">Pueblos con algo ahora mismo</h2>
+    <a class="linklike small" href="/municipios?con_oferta=1">Ver todos →</a></div>
+  {% if highlights %}{{ town_list(highlights) }}
+  {% else %}<p class="empty">Todavía no hay anuncios ni ofertas con municipio identificado.</p>{% endif %}
+</section>
 {% endif %}
-<p class="muted small">Población: padrón municipal del INE a 1 de enero de 2026.</p>
+<p class="muted small">Población: padrón municipal del INE a 1 de enero de 2026. Aldea: menos de 500 habitantes; pueblo: menos de 5.000; villa: menos de 20.000.</p>
 {% endblock %}

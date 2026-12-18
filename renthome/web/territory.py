@@ -11,7 +11,7 @@ from __future__ import annotations
 import csv
 import re
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 from ..parse import norm
@@ -78,6 +78,7 @@ _BCN_AREA_NAMES = {
     "sabadell", "terrassa", "rubi", "mollet del valles", "granollers", "mataro", "sitges", "masnou, el",
 }
 SMALL_TOWN = 5_000   # por debajo, «pueblo pequeño» en los textos
+TOWN_SIZES = ((500, "aldea"), (SMALL_TOWN, "pueblo"), (20_000, "villa"))
 
 
 @dataclass(frozen=True)
@@ -102,13 +103,29 @@ class Municipality:
     def label(self) -> str:
         return f"{self.name} ({self.province_name})"
 
+    @property
+    def size(self) -> str:
+        """Tamaño en palabras, para leer de un vistazo la población."""
+        for limit, word in TOWN_SIZES:
+            if self.population < limit:
+                return word
+        return "ciudad"
+
+
+_ARTICLE_RE = re.compile(r"^(.*), (el|la|los|las|l'|els|les|es|sa|ses|os|as|o|a|lo)$", re.I)
+
 
 def display_name(ine_name: str) -> str:
-    """«Rozas de Madrid, Las» → «Las Rozas de Madrid»; «Alacant/Alicante» se deja igual."""
-    match = re.match(r"^(.*), (El|La|Los|Las|L'|Els|Les|Es|Sa|Ses|Os|As|O|A|Lo|Lo)$", ine_name)
+    """«Rozas de Madrid, Las» → «Las Rozas de Madrid»; «Nucia, la» → «La Nucia»; en los nombres
+    bilingües se reordena cada parte («Vila Joiosa, la/Villajoyosa» → «La Vila Joiosa/Villajoyosa»)."""
+    return "/".join(_reorder(part.strip()) for part in ine_name.split("/"))
+
+
+def _reorder(name: str) -> str:
+    match = _ARTICLE_RE.match(name)
     if not match:
-        return ine_name
-    article = match.group(2)
+        return name
+    article = match.group(2)[0].upper() + match.group(2)[1:].lower()
     return f"{article}{match.group(1)}" if article.endswith("'") else f"{article} {match.group(1)}"
 
 
@@ -253,32 +270,59 @@ def detect(texts: list[str], provinces: set[str] | None = None) -> Municipality 
     return None
 
 
-def search(query: str, limit: int = 12, provinces: set[str] | None = None) -> list[Municipality]:
-    """Municipios cuyo nombre empieza o contiene el texto; primero los que empiezan por él."""
-    term = norm(query).strip()
+def names(town: Municipality) -> frozenset[str]:
+    """Nombres normalizados con que se puede escribir el municipio: el que se muestra, el del INE
+    («Nucia, la») y cada lengua de los bilingües («Castellón de la Plana»)."""
+    return _names_cached(town.code)
+
+
+@cache
+def _names_cached(code: str) -> frozenset[str]:
+    town, ine = get(code), _ine_names().get(code, "")
+    out = {norm(town.name), norm(ine)} if town else set()
+    out |= {norm(_reorder(part.strip())) for part in ine.split("/") if part.strip()}
+    return frozenset(n for n in out if n)
+
+
+def split_label(text: str) -> tuple[str, str]:
+    """«Allepuz (Teruel)» → («Allepuz», «Teruel»); sin paréntesis, la provincia queda vacía."""
+    match = re.match(r"^(.*?)\s*\(([^)]+)\)\s*$", text.strip())
+    return (match.group(1), match.group(2)) if match else (text.strip(), "")
+
+
+def search(query: str, limit: int | None = 12, provinces: set[str] | None = None) -> list[Municipality]:
+    """Municipios cuyo nombre contiene todas las palabras buscadas, en cualquier orden: primero los
+    que se llaman así, luego los que empiezan por el texto y después el resto; dentro, los más
+    poblados. Acepta la etiqueta del autocompletado («Allepuz (Teruel)»)."""
+    name, province = split_label(query)
+    term, wanted_province = norm(name).strip(), norm(province)
     if len(term) < 2:
         return []
-    starts, contains = [], []
+    words = term.split()
+    ranked = []
     for town in municipalities().values():
         if provinces and town.province not in provinces:
             continue
-        name = norm(town.name)
-        if name.startswith(term):
-            starts.append(town)
-        elif term in name:
-            contains.append(town)
-    key = lambda t: (-t.population, t.name)  # noqa: E731
-    return (sorted(starts, key=key) + sorted(contains, key=key))[:limit]
+        if wanted_province and norm(town.province_name) != wanted_province:
+            continue
+        known = names(town)
+        if not any(all(w in n for w in words) for n in known):
+            continue
+        rank = 0 if term in known else (1 if any(n.startswith(term) for n in known) else 2)
+        ranked.append((rank, -town.population, town.name, town))
+    ranked.sort(key=lambda item: item[:3])
+    found = [item[3] for item in ranked]
+    return found if limit is None else found[:limit]
 
 
 def resolve(text: str) -> Municipality | None:
-    """«Allepuz», «Allepuz (Teruel)» o un código INE → municipio. Si hay varios con el nombre, el más poblado."""
+    """«Allepuz», «Allepuz (Teruel)», «Nucia, la», «Castellón de la Plana» o un código INE → municipio.
+    Si hay varios con ese nombre, el más poblado."""
     value = text.strip()
     if re.fullmatch(r"\d{5}", value):
         return get(value)
-    match = re.match(r"^(.*?)\s*\(([^)]+)\)\s*$", value)
-    name, province = (match.group(1), norm(match.group(2))) if match else (value, "")
-    wanted = norm(name)
+    name, province = split_label(value)
+    wanted, wanted_province = norm(name), norm(province)
     found = [t for t in municipalities().values()
-             if norm(t.name) == wanted and (not province or norm(t.province_name) == province)]
+             if wanted in names(t) and (not wanted_province or norm(t.province_name) == wanted_province)]
     return max(found, key=lambda t: t.population) if found else None

@@ -2,23 +2,41 @@
 from __future__ import annotations
 
 import datetime as dt
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, defer, joinedload
 
-from . import catalog, contact, forms, programs, territory
+from . import catalog, contact, forms, programs, territory, town_search
 from .config import Settings
-from .deps import audit, flash, get_db, get_settings, render, require_admin, require_user, verify_csrf
-from .models import Agency, Listing, Program, SavedSearch, User, UserProgram, utcnow, visible_listing
+from .deps import (
+    audit,
+    flash,
+    get_db,
+    get_settings,
+    render,
+    require_admin,
+    require_user,
+    verify_csrf,
+)
+from .models import (
+    Agency,
+    Listing,
+    Program,
+    SavedSearch,
+    User,
+    UserProgram,
+    utcnow,
+    visible_listing,
+)
 from .routes_ai import read_draft, user_state
 from .routes_search import MAX_SAVED_SEARCHES, safe_next
 
 router = APIRouter()
 NATIONAL_SEARCH_NAME = "Toda España a mi medida"
 RENT_SHARE_OF_INCOME = 0.35     # alquiler razonable: hasta un 35 % de los ingresos netos
-MAX_TOWN_RESULTS = 60
 PROGRAM_STATES = {"saved": "saved", "hidden": "hidden", "none": ""}
 
 
@@ -46,6 +64,8 @@ def program_state(db: Session, user: User, program_id: int, create: bool = False
 def read_filters(request: Request) -> programs.Filters:
     region = _str(request, "comunidad")
     province = _str(request, "provincia")
+    if province in territory.PROVINCES:    # la provincia manda: Aragón + Barcelona → Cataluña
+        region = territory.PROVINCES[province][2]
     town = territory.resolve(_str(request, "municipio", 120)) if _str(request, "municipio") else None
     kind, level = _str(request, "tipo"), _str(request, "ambito")
     submitted = "enviado" in request.query_params
@@ -75,7 +95,8 @@ def opportunities(request: Request, user: User = Depends(require_user), db: Sess
     scope = programs.Territory.from_criteria(user.preference)
     return render(request, "pueblos.html", user=user, matches=matches, filters=filters, counts=counts,
                   open_count=open_count, municipality=municipality.label if municipality else "",
-                  scope_national=scope.national, provinces=territory.PROVINCES, back=str(request.url.path) + (
+                  scope_national=scope.national, provinces=territory.PROVINCES,
+                  province_options=town_search.province_options(), back=str(request.url.path) + (
                       f"?{request.url.query}" if request.url.query else ""),
                   newcomer=catalog.NEWCOMER, has_birth=bool(user.profile and user.profile.birth_date))
 
@@ -127,36 +148,23 @@ def municipality_lookup(q: str = "", user: User = Depends(require_user)) -> list
 
 @router.get("/municipios")
 def towns(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
-    region, province = _str(request, "comunidad"), _str(request, "provincia")
-    query = _str(request, "q", 60)
-    limit = _str(request, "habitantes")
-    max_population = int(limit) if limit in catalog.POPULATION_LIMITS and limit else None
-    with_offers = request.query_params.get("con_oferta") == "1"
+    query = town_search.read(request.query_params)
+    exact = territory.resolve(query.text) if "(" in query.text else None
+    if exact is not None:                  # elegido en el autocompletado: directo a su ficha
+        return RedirectResponse(f"/municipios/{exact.code}", status_code=303)
     listing_counts = dict(db.execute(select(Listing.municipality, func.count()).where(
         visible_listing(), Listing.municipality.is_not(None)).group_by(Listing.municipality)).all())
     program_counts = dict(db.execute(select(Program.municipality, func.count()).where(
         Program.municipality != "", Program.status.in_(programs.VISIBLE_STATUS)).group_by(Program.municipality)).all())
-    searched = bool(region or province or query or max_population or with_offers)
-    rows = []
-    if searched:
-        provinces = {province} if province in territory.PROVINCES else (
-            {code for code, (_k, _n, r) in territory.PROVINCES.items() if r == region} if region in catalog.REGIONS else None)
-        candidates = (territory.search(query, 400, provinces) if query
-                      else [t for t in territory.municipalities().values() if provinces is None or t.province in provinces])
-        for town in candidates:
-            if max_population and town.population >= max_population:
-                continue
-            offers = listing_counts.get(town.code, 0) + program_counts.get(town.code, 0)
-            if with_offers and not offers:
-                continue
-            rows.append((town, listing_counts.get(town.code, 0), program_counts.get(town.code, 0)))
-        rows.sort(key=lambda r: (-(r[1] + r[2]), -r[0].population))
-    with_activity = [(territory.get(code), listing_counts.get(code, 0), program_counts.get(code, 0))
-                     for code in set(listing_counts) | set(program_counts) if territory.get(code)]
-    with_activity.sort(key=lambda r: (-(r[1] + r[2]), r[0].name))
-    return render(request, "municipios.html", user=user, rows=rows[:MAX_TOWN_RESULTS], total=len(rows),
-                  searched=searched, region=region, province=province, query=query, limit=limit,
-                  with_offers=with_offers, provinces=territory.PROVINCES, highlights=with_activity[:24])
+    rows = town_search.find(query, listing_counts, program_counts)
+    shown, page, pages = town_search.page(rows, query.page)
+    active = [town_search.TownRow(t, listing_counts.get(code, 0), program_counts.get(code, 0))
+              for code in set(listing_counts) | set(program_counts) if (t := territory.get(code))]
+    active.sort(key=lambda r: (-r.offers, r.town.name))
+    return render(request, "municipios.html", user=user, query=query, rows=shown, total=len(rows), page=page,
+                  pages=pages, chips=town_search.summary(query), sorts=town_search.SORTS,
+                  province_options=town_search.province_options(), highlights=active[:18],
+                  regions=town_search.regions_with_activity(active), urlencode=urlencode)
 
 
 @router.get("/municipios/{code}")
@@ -258,8 +266,8 @@ def admin_programs(request: Request, user: User = Depends(require_admin), db: Se
         query = query.where(Program.status == status)
     rows = list(db.scalars(query.limit(300)))
     totals = dict(db.execute(select(Program.origin, func.count()).group_by(Program.origin)).all())
-    from .worker import OPPORTUNITIES_STATE_KEY  # import tardío: worker importa rural
     from .models import AppState
+    from .worker import OPPORTUNITIES_STATE_KEY  # import tardío: worker importa rural
     last = db.get(AppState, OPPORTUNITIES_STATE_KEY)
     return render(request, "admin_oportunidades.html", user=user, rows=rows, totals=totals, origin=origin,
                   status=status, last_run=last.value[:16].replace("T", " ") if last and last.value else "")
