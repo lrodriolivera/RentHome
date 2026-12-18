@@ -5,7 +5,8 @@ import datetime as dt
 
 from renthome.web import opportunity_sources as sources
 from renthome.web import territory
-from renthome.web.bulletins import BULLETINS, Bulletin, Notice
+from renthome.web.bulletin_registry import BULLETINS
+from renthome.web.bulletins import Bulletin, Notice
 from renthome.web.models import AppState, Program
 
 from .conftest import db_session
@@ -402,3 +403,58 @@ def test_common_words_are_not_towns_but_the_issuer_line_still_is():
 def test_term_written_after_a_colon_counts():
     flat = "7.- Presentación de ofertas A) Plazo: Durante 15 días naturales, contados desde el siguiente al de la publicación"
     assert sources._deadline(flat, dt.date(2026, 7, 21)) == (dt.date(2026, 8, 5), True)
+
+
+def test_catalan_rent_of_a_municipal_house_is_understood():
+    text = """Publicat el 7 de desembre de 2026
+AJUNTAMENT DE SANTPEDOR
+Anunci de licitació del lloguer d'un habitatge municipal al carrer Major. Termini: quinze dies hàbils."""
+    program = sources.bop_program(text, "https://cido.test/1", dt.date(2026, 12, 7), TODAY, "08", "CIDO")
+    assert program is not None and program["name"].endswith("Santpedor")
+    apostrophe = "AJUNTAMENT D'ALCOI\nConcurs per a l'arrendament d'un habitatge municipal."
+    assert sources.bop_program(apostrophe, "u", dt.date(2026, 12, 7), TODAY, "03", "BOP")["name"].endswith("Alcoi/Alcoy")
+
+
+def test_summary_only_notice_becomes_an_unverified_offer():
+    from renthome.web.bulletins import summary_text
+    notice = Notice(key="bop48:1", url="https://bob.test/1", published=dt.date(2026, 5, 14),
+                    title="Concurso para el arrendamiento de vivienda municipal (Ayuntamiento de Gizaburuaga)")
+    text = summary_text(notice)
+    assert text.splitlines()[1] == "AYUNTAMIENTO DE GIZABURUAGA"
+    program = sources.bop_program(text, notice.url, notice.published, TODAY, "48", "BOB")
+    assert program is not None and program["status"] == "no_verificado" and program["name"].endswith("Gizaburuaga")
+
+
+def test_catalan_titles_are_filtered_like_spanish_ones():
+    from renthome.web.bulletins import promising
+    assert promising(Notice(key="k", url="u", title="Subhasta de l'arrendament d'un habitatge municipal"))
+    assert not promising(Notice(key="k", url="u", title="Aprovació definitiva de l'ordenança del lloguer d'habitatges"))
+
+
+def test_common_recogniser_fixes_seen_in_real_notices():
+    from renthome.web.bulletins import promising
+    assert not promising(Notice(key="k", url="u",
+                                title="Aprobación inicial del convenio para el arrendamiento de viviendas (Andoain)"))
+    assert not promising(Notice(key="k", url="u", title="Relació provisional d'admesos al lloguer d'habitatges"))
+    flat = "El plazo para la presentación de ofertas será de quince (15) días hábiles desde el siguiente al de publicación"
+    assert sources._deadline(flat, dt.date(2026, 7, 1))[0] is not None
+    for body in ("la adjudicación en régimen de alquiler sin muebles de dos viviendas de carácter social",
+                 "la adjudicación en régimen de alquiler de cinco viviendas y anejos de protección pública",
+                 "el alquiler de una Vivienda Ocasional, mediante subasta pública"):
+        text = f"AYUNTAMIENTO DE BENAGÉBER\nSe convoca {body}. Presentación de solicitudes en el registro."
+        assert sources.bop_program(text, "u", dt.date(2026, 7, 1), TODAY, "46", "BOP de Valencia") is not None, body
+    allegations = ("AYUNTAMIENTO DE ANDOAIN\nAprobación inicial del convenio con Visesa para viviendas en régimen de "
+                   "alquiler. Se abre un plazo para presentar alegaciones y sugerencias.")
+    assert sources.bop_program(allegations, "u", dt.date(2026, 7, 1), TODAY, "20", "BOG") is None
+
+
+def test_catalan_titles_seen_in_cido_are_housing():
+    titles = ("Adjudicació, en règim de lloguer assequible, d'un habitatge dotacional de titularitat municipal",
+              "Adjudicació d'un habitatge dotacional municipal de lloguer assequible",
+              "Adjudicació en règim de lloguer social dels dos habitatges",
+              "Adjudicació de pisos en règim de lloguer a la plaça de la República, 11",
+              "Adjudicació, en règim de lloguer jove, d'habitatges i places d'aparcament de titularitat municipal",
+              "Adjudicació de 20 habitatges amb protecció oficial en règim de lloguer")
+    for title in titles:
+        text = f"AJUNTAMENT DE MONTESQUIU\n{title}. Presentació de sol·licituds."
+        assert sources.bop_program(text, "u", dt.date(2026, 12, 1), TODAY, "08", "CIDO") is not None, title

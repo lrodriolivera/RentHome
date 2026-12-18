@@ -22,12 +22,14 @@ from sqlalchemy.orm import Session
 
 from ..parse import norm
 from . import territory
-from .bulletins import BULLETINS, Bulletin, Notice, pdf_text, promising  # noqa: F401  (pdf_text: compatibilidad)
+from .bulletin_registry import BULLETINS
+from .bulletins import Bulletin, Notice, pdf_text, promising  # noqa: F401  (pdf_text: compatibilidad)
 from .contact import EMAIL_RE, PHONE_RE, normalize_phone
 from .models import AppState, Program, utcnow
 
 log = logging.getLogger("renthome.opportunities")
-USER_AGENT = "RentHome/2.0 (buscador privado de vivienda; revisión semanal de convocatorias públicas)"
+# solo ASCII: una cabecera con tildes viaja en latin-1 y algunas webs la rechazan o la leen mal
+USER_AGENT = "RentHome/2.0 (buscador privado de vivienda; revision semanal de convocatorias publicas)"
 TIMEOUT = 30
 PAUSE_SECONDS = 0.3          # la BDNS admite 10 peticiones por segundo; vamos muy por debajo
 LOOKBACK_DAYS = 21
@@ -274,7 +276,7 @@ def _bop_town(text: str, province: str) -> territory.Municipality | None:
         letters = re.sub(r"[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]", "", line)
         if len(letters) < 3 or not line.isupper() or line.startswith("BOP") or "BOLET" in line:
             continue
-        issuer = re.match(r"(?:AYUNTAMIENTO|CONCELLO|AJUNTAMENT) D[EO]L?\s+(.+)$", line)
+        issuer = re.match(r"(?:AYUNTAMIENTO|CONCELLO|AJUNTAMENT) (?:D[EO]L?\s+|D['’]\s*)(.+)$", line)
         town = _exact_town(issuer.group(1), province) if issuer else None
         # «JUNTA VECINAL DE CIGUERA (León)»: el paréntesis es la provincia, no el municipio
         town = town or territory.detect([re.sub(r"\([^)]{0,40}\)", " ", line)], {province})
@@ -290,24 +292,37 @@ def _bop_town(text: str, province: str) -> territory.Municipality | None:
 
 # castellano y gallego: «arrendamiento de vivienda», «aluguer de vivenda», «vivienda municipal»…
 HOUSING_RE = re.compile(r"(arrendamiento|alquiler|arrendar|arrendamento|aluguer|alugamento|alugueiro) (social )?d[eao] "
-                        r"(una |la |las |dos |tres |"
-                        r"unha |a |as )?vivi?endas?|vivi?endas? (de titularidad |de propiedade? )?municipal|"
+                        r"(\S+ ){0,3}vivi?endas?|vivi?endas? (de titularidad |de propiedade? )?municipal|"
+                        # «adjudicación en régimen de alquiler sin muebles de dos viviendas de carácter social»
+                        r"en regimen de (alquiler|arrendamiento)[^.]{0,60}?\bvivi?endas?|"
+                        r"adjudicacion de (las |\S+ )?viviendas (sociales|municipales|de proteccion)|"
                         r"vivi?endas? (de promocion publica |sociales? |protexidas? |protegidas? )?en regimen de "
                         r"(arrendamiento|alquiler|arrendamento|aluguer)|"
+                        # catalán/valenciano: «arrendament d'un habitatge», «lloguer de vivendes», «habitatge municipal»
+                        r"(arrendament|lloguer) (social |assequible |jove )?(d'|de |del |dels )(\S+ ){0,2}"
+                        r"(habitatges?|vivendes?|pisos)\b|"
+                        r"(habitatges?|vivendes?) (dotacionals? )?(de titularitat |de propietat )?municipals?|"
+                        r"(habitatges?|vivendes?) (de lloguer|en regim de (lloguer|arrendament))|"
+                        # «adjudicació, en règim de lloguer assequible, d'un habitatge», «20 habitatges amb protecció
+                        # oficial en règim de lloguer», «pisos en règim de lloguer»
+                        r"en regim de (lloguer|arrendament)[^.]{0,60}?\b(habitatges?|vivendes?|pisos)\b|"
+                        r"\b(habitatges?|vivendes?|pisos)\b[^.]{0,60}?en regim de (lloguer|arrendament)|"
                         # ficha del inmueble en un concurso de arrendamiento («Clase: VIVIENDA … Uso: VIVIENDA»)
                         r"\b(clase|uso|destino)\s*:?\s*(de |a )?vivienda\b")
 OTHER_BODY_RE = re.compile(r"diputacion|deputacion|administracion del estado|ministerio|junta de|xunta de|"
                            r"comunidad autonoma|confederacion|consejeria|conselleria")
 UNTIL_RE = re.compile(r"\b(?:hasta|ata) (?:las [\d:.h ]+ del |el (?:día )?|o (?:día )?)?(\d{1,2} de \w+ de \d{4})", re.I)
-TERM_RE = re.compile(r"(?:plazo|prazo)(?: de|:)? (?:durante )?(\w+|\d+) d[ií]as (h[aá]biles|naturais|naturales)", re.I)
+# «plazo: durante 15 días naturales», «el plazo para presentar ofertas será de quince (15) días hábiles»
+TERM_RE = re.compile(r"(?:plazo|prazo)\b[^.]{0,70}?\b(\w+|\d+)(?: \(\d+\))? d[ií]as (h[aá]biles|naturais|naturales)", re.I)
 MONTH_TERM_RE = re.compile(r"(?:plazo|prazo) (?:de |d')?(d?un|dous|dos|tres|\d+) mes(?:es)?\b", re.I)
 MONTH_WORDS = {"un": 1, "dun": 1, "dos": 2, "dous": 2, "tres": 3}
 TERM_WORDS = {"cinco": 5, "siete": 7, "sete": 7, "diez": 10, "dez": 10, "quince": 15, "veinte": 20, "vinte": 20,
               "treinta": 30, "trinta": 30}
 # anuncios normativos (ordenanzas, reglamentos) frente a convocatorias para pedir una vivienda
-REGULATION_RE = re.compile(r"\b(ordenanza|reglamento|regulamento|aprobacion (inicial|definitiva)|exposicion publica)\b")
+REGULATION_RE = re.compile(r"\b(ordenanza|ordenanca|reglamento|reglament|regulamento|aprobacion (inicial|definitiva)|"
+                           r"aprovacio (inicial|definitiva)|exposicion publica)\b")
 CALL_RE = re.compile(r"\b(licitacion|seleccion|convocatoria|adjudicacion|solicitudes|proposiciones|ofertas|"
-                     r"solicitudes|propostas|presentar)\b")
+                     r"propostas|licitacio|seleccio|adjudicacio|proposicions|subhasta)\b")
 RENT_RE = re.compile(r"(\d[\d.]*(?:,\d+)?)\s*(?:€|euros)\s*(?:\(?\s*(?:IVA [^)]*)?\)?\s*)?"
                      r"(anuales|anuais|al año|ao ano|mensuales|mensuais|al mes|ao mes|/mes)", re.I)
 
@@ -366,7 +381,7 @@ def bop_program(text: str, url: str, published: dt.date | None, today: dt.date,
     head = re.sub(r"\S+\.(es|com|org|gal|cat|eu)\b\S*", " ", head)  # p. ej. www.diputaciondezamora.es
     if OTHER_BODY_RE.search(norm(head)):
         return None   # solo anuncios de ayuntamientos
-    if re.search(r"\b(enajenacion|venta de (la )?vivienda|subasta|alleamento)\b", low) and "arrend" not in low:
+    if re.search(r"\b(enajenacion|venta de (la )?vivienda|subasta|alleamento)\b", low) and "arrend" not in low and "alquil" not in low:
         return None
     if REGULATION_RE.search(low[:400]) and not CALL_RE.search(low):
         return None   # aprobar una ordenanza o reglamento no ofrece ninguna vivienda
@@ -425,7 +440,7 @@ def with_title(text: str, notice: Notice) -> str:
 
 def _bulletin_lookback(db: Session, bulletin: Bulletin, today: dt.date) -> dt.date:
     """Desde cuándo buscar: la última revisión buena (con margen) o, la primera vez, medio año."""
-    state = db.get(AppState, f"bulletin:{bulletin.province}")
+    state = db.get(AppState, f"bulletin:{bulletin.state_key}")
     last = _parse_date(state.value) if state else None
     if last is None:
         return today - dt.timedelta(days=FIRST_LOOKBACK_DAYS)
@@ -433,7 +448,7 @@ def _bulletin_lookback(db: Session, bulletin: Bulletin, today: dt.date) -> dt.da
 
 
 def _mark_bulletin(db: Session, bulletin: Bulletin, today: dt.date) -> None:
-    key = f"bulletin:{bulletin.province}"
+    key = f"bulletin:{bulletin.state_key}"
     state = db.get(AppState, key) or AppState(key=key)
     state.value = today.isoformat()
     db.add(state)
@@ -460,7 +475,7 @@ def refresh_bulletin(db: Session, session: requests.Session, today: dt.date, bul
             result.errors.append(f"{bulletin.name} {notice.key}: {exc.__class__.__name__}")
             continue
         values = bop_program(with_title(text, notice), notice.url, notice.published, today,
-                             bulletin.province, bulletin.name) if text else None
+                             notice.province or bulletin.province, bulletin.name) if text else None
         if values is None:
             continue
         outcome = _upsert(db, notice.key, values)

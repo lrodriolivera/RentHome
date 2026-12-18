@@ -19,13 +19,13 @@ import time
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 from dataclasses import dataclass
-from urllib import robotparser
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import requests
 
 from ..parse import norm
+from .robots import RobotsRules
 
 log = logging.getLogger("renthome.opportunities")
 TIMEOUT = 30
@@ -42,6 +42,7 @@ class Notice:
     published: dt.date | None = None
     title: str = ""                # lo que diga el listado (sirve para descartar sin descargar)
     document_url: str = ""         # PDF o página con el texto, si ya se sabe desde el listado
+    province: str = ""             # si una misma fuente cubre varias provincias (CIDO): la de este anuncio
 
 
 class Bulletin:
@@ -64,12 +65,21 @@ class Bulletin:
     def key_prefix(self) -> str:
         return f"bop{self.province}:"
 
+    @property
+    def state_key(self) -> str:
+        """Clave con la que se recuerda la última revisión (AppState «bulletin:<clave>»)."""
+        return self.province
+
 
 # título de un anuncio que merece descargarse: habla de vivienda y de alquilarla/adjudicarla
-TITLE_HOUSING_RE = re.compile(r"vivi?endas?|inquilin", re.I)
-TITLE_ACTION_RE = re.compile(r"arrend|alquil|alug|inquilin|adjudic|selecci|concurso|subasta|licita", re.I)
+# castellano, gallego, catalán/valenciano y euskera
+TITLE_HOUSING_RE = re.compile(r"vivi?endas?|inquilin|habitatges?|vivendes?|etxebizitz", re.I)
+TITLE_ACTION_RE = re.compile(r"arrend|alquil|alug|inquilin|lloguer|alokair|adjudic|selecci|concurs|subasta|"
+                             r"subhasta|licita", re.I)
 # normas, no ofertas: regulan el alquiler municipal pero no abren plazo para pedir una vivienda
-TITLE_REGULATION_RE = re.compile(r"^adjudicaci|delegaci|\b(axudas?|ayudas?)\b|ordenanza|reglamento|regulamento|aprobaci[oó]n (inicial|definitiva)|"
+TITLE_REGULATION_RE = re.compile(r"^adjudicaci|delegaci|\b(axudas?|ayudas?|ajudes?)\b|ordenan[zç]a|reglament|"
+                                 r"regulamento|apro[bv]a?ci[oó]n? (inicial|definitiva)|llista|relaci[oó] (provisional|definitiva)|"
+                                 r"admes|exclos|\bajuda\b|"
                                  r"compra-?venta|enajenaci|subvenci|listado|lista (provisional|definitiva)|"
                                  r"admitid|excluid|baremad", re.I)
 
@@ -91,6 +101,13 @@ def spanish_date(text: str) -> dt.date | None:
     if not match or match.group(2).lower() not in SPANISH_MONTHS:
         return None
     return dt.date(int(match.group(3)), SPANISH_MONTHS.index(match.group(2).lower()) + 1, int(match.group(1)))
+
+
+def summary_text(notice: Notice) -> str:
+    """Texto de un anuncio del que solo se puede leer la ficha (el boletín veta el texto completo):
+    quién lo publica y el título. La oferta queda «sin verificar» para que alguien abra el boletín."""
+    title, _, entity = notice.title.rpartition(" (")
+    return dated(f"{issuer_header(entity.rstrip(')'))}\n{title or notice.title}", notice.published)
 
 
 def dated(text: str, published: dt.date | None) -> str:
@@ -120,7 +137,8 @@ def pdf_pages(data: bytes, first: int, last: int) -> str:
 def issuer_header(entity: str) -> str:
     """Cabecera en mayúsculas con quien publica; a un nombre suelto de municipio se le antepone «AYUNTAMIENTO DE»."""
     entity = " ".join(entity.split()).rstrip(".")
-    bodies = r"ayuntamiento|concello|junta|entidad|mancomunidad|comarca|diputacion|deputacion|xunta|consorcio|ministerio"
+    bodies = (r"ayuntamiento|ajuntament|concello|udala|concejo|junta|entidad|entitat|mancomunidad|comarca|consell|cabildo|"
+              r"diputacion|deputacion|diputacio|xunta|generalitat|consorcio|ministerio")
     return (entity if re.search(bodies, norm(entity)) else f"AYUNTAMIENTO DE {entity}").upper()
 
 
@@ -139,7 +157,7 @@ class RobotsDisallowed(Exception):
     """El robots.txt del boletín no permite leer esa dirección: no se descarga."""
 
 
-_robots: dict[str, robotparser.RobotFileParser | None] = {}
+_robots: dict[str, RobotsRules | None] = {}
 
 
 def allowed(session: requests.Session, url: str) -> bool:
@@ -151,8 +169,7 @@ def allowed(session: requests.Session, url: str) -> bool:
         try:
             response = session.get(site + "/robots.txt", timeout=TIMEOUT, allow_redirects=False)
             if response.status_code == 200 and "text/plain" in response.headers.get("Content-Type", ""):
-                rules = robotparser.RobotFileParser()
-                rules.parse(response.text.splitlines())
+                rules = RobotsRules.parse(response.text)
         except requests.RequestException:
             rules = None     # sin robots.txt legible: no hay reglas que respetar
         _robots[site] = rules
