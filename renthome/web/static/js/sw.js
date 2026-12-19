@@ -10,6 +10,7 @@ const PRECACHE = [
   "/static/offline.css",
   `/static/css/app.css?v=${VERSION}`,
   `/static/js/app.js?v=${VERSION}`,
+  `/static/js/passkeys.js?v=${VERSION}`,
   "/static/fonts/bricolage.woff2",
   "/static/fonts/instrument.woff2",
   "/static/icons/icon-192.png",

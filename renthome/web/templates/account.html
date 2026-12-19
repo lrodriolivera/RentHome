@@ -1,9 +1,35 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf, flashes, navlink with context %}
+{% from "_macros.html" import csrf, flashes, navlink, icon with context %}
 {% block title %}Cuenta{% endblock %}
 {% block content %}
 <header class="page-head"><p class="eyebrow">Cuenta</p><h1>Acceso y seguridad.</h1><p>{{ user.email }}</p></header>
 {{ flashes(error) }}
+<section class="form-section" data-passkey-setup>
+  <header><h2>Entrar con huella o rostro</h2>
+    <p>Usa el lector de huella o el reconocimiento facial de tu móvil en lugar de la contraseña. Tu huella y tu rostro no salen del dispositivo: RentHome solo recibe la confirmación.</p></header>
+  <div class="stack">
+    {% if user.passkeys %}
+    <ul class="passkey-list">
+      {% for p in user.passkeys %}
+      <li>
+        <span class="passkey-device">{{ icon("huella") }}<span><strong>{{ p.label }}</strong>
+          <span class="small muted">Activado el {{ p.created_at|date }}{% if p.last_used_at %} · último uso {{ p.last_used_at|datetime }}{% else %} · sin usar todavía{% endif %}</span></span></span>
+        <form method="post" action="/cuenta/biometria/{{ p.id }}/eliminar">{{ csrf() }}
+          <button class="btn btn-ghost btn-small" type="submit" aria-label="Quitar {{ p.label }}, activado el {{ p.created_at|date }}">Quitar</button></form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <p class="notice info" data-passkey-unsupported>Este navegador o dispositivo no tiene huella ni reconocimiento facial disponibles. Ábrelo desde tu móvil para activarlo.</p>
+    <form class="fields" data-passkey-form hidden>
+      {{ csrf() }}
+      <div class="field wide"><label for="passkey-password">Tu contraseña, para confirmar que eres tú</label>
+        <input id="passkey-password" name="password" type="password" autocomplete="current-password" required></div>
+      <div class="field wide"><div><button class="btn" type="submit">{{ icon("huella") }} Activar en este dispositivo</button></div>
+        <p class="small passkey-status" data-passkey-status role="status" aria-live="polite"></p></div>
+    </form>
+  </div>
+</section>
 <section class="form-section">
   <header><h2>Cambiar contraseña</h2><p>Al cambiarla se cierran tus sesiones en otros dispositivos.</p></header>
   <form class="fields" method="post" action="/cuenta/contrasena">

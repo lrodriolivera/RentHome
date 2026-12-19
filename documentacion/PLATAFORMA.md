@@ -33,6 +33,17 @@ guía para **irse a vivir a un pueblo**: viviendas municipales, ayudas, ventajas
   descargadas el 19/12/2026 y comprobadas: cubren los 8.132 municipios y todas caen dentro de su provincia.
 - La cabecera `Permissions-Policy` permite `geolocation=(self)`.
 
+### Entrar con huella o rostro
+
+En **Cuenta → Entrar con huella o rostro** cada usuario activa el lector biométrico de su móvil
+(WebAuthn, `passkeys.py` y `routes_passkeys.py`). Para activarlo se pide la contraseña.
+
+- La huella y el rostro no salen del dispositivo: en la tabla `passkeys` solo hay una clave pública.
+- El dominio contra el que se firma sale de `RENTHOME_BASE_URL`. Si cambia el dominio, las huellas
+  activadas dejan de valer y hay que activarlas de nuevo (la contraseña sigue funcionando).
+- La contraseña nunca se desactiva: es la vía de recuperación si se pierde o cambia el móvil.
+- Los intentos fallidos cuentan para el mismo bloqueo de 15 minutos que el acceso con contraseña.
+
 ## España rural
 
 | Pantalla | Qué ofrece |

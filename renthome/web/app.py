@@ -19,7 +19,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import (agencies, programs, routes_admin, routes_agencies, routes_ai, routes_area, routes_auth, routes_documents,
-               routes_home, routes_near, routes_privacy, routes_profile, routes_pwa, routes_rural, routes_search, rural,
+               routes_home, routes_near, routes_passkeys, routes_privacy, routes_profile, routes_pwa, routes_rural, routes_search, rural,
                territory)
 from . import criteria as criteria_lib
 from .ai import LLM
@@ -46,7 +46,8 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=(self)",
+    "Permissions-Policy": ("camera=(), microphone=(), geolocation=(self), "
+                           "publickey-credentials-get=(self), publickey-credentials-create=(self)"),
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     "X-Robots-Tag": "noindex, nofollow",
 }
@@ -196,7 +197,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
-    for module in (routes_home, routes_auth, routes_profile, routes_documents, routes_privacy, routes_search, routes_area,
+    for module in (routes_home, routes_auth, routes_passkeys, routes_profile, routes_documents, routes_privacy, routes_search, routes_area,
                    routes_ai, routes_admin, routes_agencies, routes_rural, routes_near, routes_pwa):
         app.include_router(module.router)
     app.include_router(routes_agencies.candidates_router)

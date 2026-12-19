@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf, flashes, navlink with context %}
+{% from "_macros.html" import csrf, flashes, navlink, icon with context %}
 {% block title %}Entrar{% endblock %}
 {% block body %}
 <div class="gate">
@@ -25,6 +25,11 @@
         <input id="password" name="password" type="password" autocomplete="current-password" required></div>
       <div><button class="btn" type="submit">Entrar</button></div>
     </form>
+    <div class="passkey-login" data-passkey-login hidden>
+      <p class="or"><span>o, si ya lo activaste en este dispositivo</span></p>
+      <button class="btn btn-ghost" type="button" data-passkey-enter>{{ icon("huella") }} Entrar con huella o rostro</button>
+      <p class="small passkey-status" data-passkey-status role="status" aria-live="polite"></p>
+    </div>
     <p class="small muted">¿No tienes cuenta? Pide una invitación a quien te habló de RentHome. · <a href="/privacidad">Privacidad</a></p>
   </section>
 </div>

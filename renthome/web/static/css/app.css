@@ -551,3 +551,21 @@ section[id] { scroll-margin-top: 5rem; }
   .segmented legend { grid-column: 1 / -1; }
   .segmented .check span { display: block; text-align: center; padding: 0.55rem 0.2rem; }
 }
+
+/* Entrar con huella o rostro */
+.btn .icon { width: 20px; height: 20px; }
+.btn-small { min-height: 2.75rem; padding: 0.4rem 0.9rem; font-size: var(--text-sm); }
+.passkey-login { display: flex; flex-direction: column; gap: 0.75rem; max-width: 24rem; }
+.passkey-login .or { display: flex; align-items: center; gap: 0.75rem; color: var(--muted); font-size: var(--text-sm); }
+.passkey-login .or::before, .passkey-login .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.passkey-login .btn { justify-content: center; }
+.passkey-login.is-known { order: -1; padding-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
+.passkey-login.is-known .or { display: none; }
+.gate-form > .stack:first-child { order: -2; }
+.passkey-status:empty { display: none; }
+.passkey-status.error { color: var(--danger); font-weight: 600; }
+.passkey-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.passkey-list li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.85rem 1rem; }
+.passkey-list li + li { border-top: 1px solid var(--line); }
+.passkey-device { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+.passkey-device > span { display: flex; flex-direction: column; }

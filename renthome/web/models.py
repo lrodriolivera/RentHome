@@ -41,10 +41,25 @@ class User(Base):
     documents: Mapped[list["Document"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     saved_searches: Mapped[list["SavedSearch"]] = relationship(cascade="all, delete-orphan")
     listing_states: Mapped[list["UserListing"]] = relationship(cascade="all, delete-orphan")
+    passkeys: Mapped[list["Passkey"]] = relationship(cascade="all, delete-orphan", order_by="Passkey.created_at")
 
     @property
     def is_admin(self) -> bool:
         return self.role == "admin"
+
+
+class Passkey(Base):
+    """Acceso con huella o rostro. Solo se guarda la clave pública: la biometría no sale del dispositivo."""
+    __tablename__ = "passkeys"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    credential_id: Mapped[bytes] = mapped_column(LargeBinary, unique=True)
+    public_key: Mapped[bytes] = mapped_column(LargeBinary)
+    sign_count: Mapped[int] = mapped_column(Integer, default=0)
+    label: Mapped[str] = mapped_column(String(60), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+    last_used_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class Invitation(Base):
