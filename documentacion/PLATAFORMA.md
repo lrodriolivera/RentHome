@@ -15,6 +15,23 @@ guía para **irse a vivir a un pueblo**: viviendas municipales, ayudas, ventajas
 | Botón «Buscar ahora», guardar y descartar pisos | Registro de actividad |
 | IA local: resumen del anuncio, requisitos, alertas, encaje y borrador de mensaje | |
 | Descargar o borrar todos sus datos (RGPD) | |
+| «Cerca de mí»: pisos, viviendas municipales y pueblos alrededor del GPS del móvil o de un pueblo | |
+| App instalable en el móvil (PWA), con barra de pestañas abajo | |
+
+### App en el móvil y «Cerca de mí»
+
+- **PWA**: `/manifest.webmanifest` y `/sw.js` (`routes_pwa.py`). El service worker guarda solo CSS, JS,
+  fuentes e iconos; las páginas no se guardan nunca (llevan datos personales y van con `no-store`) y sin
+  conexión se enseña `static/offline.html`. La versión de los estáticos es un resumen de su contenido: al
+  desplegar cambia, se instala el service worker nuevo y se borra la caché vieja. Necesita HTTPS (o localhost).
+- **Iconos**: `static/icons/` (casa sobre azul noche; `maskable-512.png` para Android, `apple-touch-icon.png` para iPhone).
+- **Cerca de mí** (`/cerca`, `nearby.py`): el navegador pide la posición, la redondea a 2 decimales (≈1 km) y la
+  manda en la URL; no se guarda. También se puede buscar alrededor de un pueblo (`?desde=`). Radios de 5 a 100 km.
+  La distancia es al centro del municipio del anuncio: los anuncios no dan la dirección. Los pisos sin municipio
+  identificado no salen aquí.
+- **Coordenadas**: `data/municipios_coordenadas.csv`, de Wikidata (CC0; P625 de cada municipio con código INE P772),
+  descargadas el 19/12/2026 y comprobadas: cubren los 8.132 municipios y todas caen dentro de su provincia.
+- La cabecera `Permissions-Policy` permite `geolocation=(self)`.
 
 ## España rural
 

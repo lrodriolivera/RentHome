@@ -33,6 +33,7 @@ class Match:
     services_unknown: bool = False   # se pidieron servicios cerca y la zona aún no está analizada
     town: territory.Municipality | None = None   # municipio del anuncio, si se ha identificado
     town_unknown: bool = False       # se pidió un tamaño máximo de pueblo y no se sabe el municipio
+    distance_km: float | None = None  # en «Cerca de mí»: del punto buscado al centro del municipio
 
 
 def min_rent(listing: Listing) -> int:

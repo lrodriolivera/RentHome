@@ -1,0 +1,7 @@
+body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #12192f; color: #f4f7fb;
+  font: 1rem/1.55 "Helvetica Neue", Arial, sans-serif; padding: 2rem env(safe-area-inset-right) 2rem env(safe-area-inset-left); }
+.offline { max-width: 22rem; padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; align-items: flex-start; }
+.offline img { border-radius: 18px; }
+h1 { margin: 0; font-size: 2rem; letter-spacing: -0.02em; }
+p { margin: 0; color: #cfd6e6; }
+a { display: inline-block; padding: 0.8rem 1.3rem; border-radius: 999px; background: #f84b9f; color: #12192f; font-weight: 700; text-decoration: none; }

@@ -1,21 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros.html" import flashes with context %}
+{% from "_towns.html" import town_list with context %}
+{% from "_macros.html" import pin %}
 {% block title %}Municipios{% endblock %}
 
-{% macro town_list(items) %}
-<ol class="town-list">{% for r in items %}{% set t = r.town %}
-  <li><a class="town-row{% if r.offers %} has-offers{% endif %}" href="/municipios/{{ t.code }}">
-    <span class="town-name"><strong>{{ t.name }}</strong>
-      <span class="town-where">{{ t.province_name }} · {{ catalog.REGIONS[t.region] }}</span></span>
-    <span class="town-pop"><strong class="num">{{ t.population|thousands }}</strong> hab. <span class="town-size size-{{ t.size }}">{{ t.size }}</span></span>
-    <span class="town-offers">
-      {% if r.listings %}<span class="badge">{{ r.listings }} {{ "piso" if r.listings == 1 else "pisos" }}</span>{% endif %}
-      {% if r.programs %}<span class="badge ok">{{ r.programs }} {{ "oportunidad" if r.programs == 1 else "oportunidades" }}</span>{% endif %}
-      {% if not r.offers %}<span class="muted small">sin ofertas ahora</span>{% endif %}
-    </span>
-  </a></li>{% endfor %}
-</ol>
-{% endmacro %}
 
 {% block content %}
 <header class="page-head">
@@ -32,6 +20,7 @@
            data-municipios data-single placeholder="Escribe un pueblo: Allepuz, Cangas, Sant Joan…">
     <datalist id="m-lista"></datalist>
     <button class="btn" type="submit">Buscar</button>
+    <a class="btn btn-ghost locate-btn" href="/cerca" data-locate>{{ pin() }}<span>Cerca de mí</span></a>
   </div>
   <div class="finder-filters">
     <div class="field"><label for="m-comunidad">Comunidad</label>

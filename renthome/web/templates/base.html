@@ -2,23 +2,37 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#12192f">
+  <meta name="color-scheme" content="light dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="RentHome">
+  <meta name="format-detection" content="telephone=no">
   <title>{% block title %}RentHome{% endblock %} · RentHome</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <link rel="preload" href="/static/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/css/app.css">
-  <script src="/static/js/app.js" defer></script>
+  <link rel="stylesheet" href="/static/css/app.css?v={{ asset_version }}">
+  <script src="/static/js/app.js?v={{ asset_version }}" defer></script>
   {% block head %}{% endblock %}
 </head>
 <body>
-{% from "_macros.html" import csrf, flashes, navlink with context %}
+{% from "_macros.html" import csrf, flashes, icon, navlink with context %}
 {% block body %}
+<input type="checkbox" id="menu" class="menu-toggle sr-only" aria-label="Abrir el menú">
 <div class="shell">
   <header class="rail">
     <a class="wordmark" href="/">Rent<span>Home</span></a>
-    <nav class="nav" aria-label="Principal">
+    <label for="menu" class="menu-close" aria-hidden="true">Cerrar</label>
+    <nav class="nav" id="menu-nav" aria-label="Principal">
       {{ navlink("/", "Inicio") }}
       {{ navlink("/pisos", "Pisos") }}
+      {{ navlink("/cerca", "Cerca de mí") }}
       {{ navlink("/favoritos", "Guardados") }}
       {{ navlink("/busquedas", "Búsquedas") }}
       <span class="nav-label">España rural</span>
@@ -37,6 +51,8 @@
       {% endif %}
     </nav>
     <div class="rail-foot">
+      <button class="install-btn" type="button" data-install hidden>{{ icon("install") }}<span>Instalar la app</span></button>
+      <p class="install-hint small" data-install-ios hidden>Para instalarla en el iPhone: botón Compartir y «Añadir a pantalla de inicio».</p>
       <span class="who">{{ user.name or user.email }}</span>
       <a href="/cuenta">Cuenta</a>
       <a href="/mis-datos">Mis datos</a>
@@ -44,6 +60,14 @@
     </div>
   </header>
   <main class="main"><div class="page">{% block content %}{% endblock %}</div></main>
+  {% set rural = path.startswith("/pueblos") or path.startswith("/municipios") %}
+  <nav class="tabbar" aria-label="Accesos rápidos">
+    <a href="/"{% if path == "/" %} aria-current="page"{% endif %}>{{ icon("home") }}<span>Inicio</span></a>
+    <a href="/pisos"{% if path.startswith("/pisos") %} aria-current="page"{% endif %}>{{ icon("pisos") }}<span>Pisos</span></a>
+    <a href="/cerca" data-locate{% if path == "/cerca" %} aria-current="page"{% endif %}>{{ icon("pin") }}<span>Cerca</span></a>
+    <a href="/pueblos"{% if rural %} aria-current="page"{% endif %}>{{ icon("pueblo") }}<span>Pueblos</span></a>
+    <label for="menu">{{ icon("menu") }}<span>Más</span></label>
+  </nav>
 </div>
 {% endblock %}
 </body>

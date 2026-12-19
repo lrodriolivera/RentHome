@@ -1,0 +1,15 @@
+{# Lista de municipios. Cada elemento tiene town, listings, programs, offers y, si se buscó cerca, km. #}
+{% macro town_list(items) %}
+<ol class="town-list">{% for r in items %}{% set t = r.town %}
+  <li><a class="town-row{% if r.offers %} has-offers{% endif %}" href="/municipios/{{ t.code }}">
+    <span class="town-name"><strong>{{ t.name }}</strong>
+      <span class="town-where">{% if r.km is defined %}{{ "aquí" if r.km < 1 else "a %d km"|format(r.km|round|int) }} · {% endif %}{{ t.province_name }} · {{ catalog.REGIONS[t.region] }}</span></span>
+    <span class="town-pop"><strong class="num">{{ t.population|thousands }}</strong> hab. <span class="town-size size-{{ t.size }}">{{ t.size }}</span></span>
+    <span class="town-offers">
+      {% if r.listings %}<span class="badge">{{ r.listings }} {{ "piso" if r.listings == 1 else "pisos" }}</span>{% endif %}
+      {% if r.programs %}<span class="badge ok">{{ r.programs }} {{ "oportunidad" if r.programs == 1 else "oportunidades" }}</span>{% endif %}
+      {% if not r.offers %}<span class="muted small">sin ofertas ahora</span>{% endif %}
+    </span>
+  </a></li>{% endfor %}
+</ol>
+{% endmacro %}

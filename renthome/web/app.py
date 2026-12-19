@@ -18,8 +18,9 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import (agencies, programs, routes_admin, routes_area, routes_agencies, routes_auth, routes_documents, routes_home,
-               routes_ai, routes_privacy, routes_profile, routes_rural, routes_search, rural, territory)
+from . import (agencies, programs, routes_admin, routes_agencies, routes_ai, routes_area, routes_auth, routes_documents,
+               routes_home, routes_near, routes_privacy, routes_profile, routes_pwa, routes_rural, routes_search, rural,
+               territory)
 from . import criteria as criteria_lib
 from .ai import LLM
 from .area_report import AreaReportRunner
@@ -45,7 +46,7 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(self)",
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     "X-Robots-Tag": "noindex, nofollow",
 }
@@ -157,7 +158,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     templates.env.filters.update(date=_format_date, datetime=_format_datetime, money=_format_money,
                                  filesize=_format_size, thousands=_format_thousands)
     templates.env.globals.update(territory_groups=territory.areas_by_region(),
-                                 municipality_names=criteria_lib.municipality_names, territory=territory)
+                                 municipality_names=criteria_lib.municipality_names, territory=territory,
+                                 asset_version=routes_pwa.asset_version())
     app.state.templates = templates
 
     @app.middleware("http")
@@ -195,7 +197,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
     for module in (routes_home, routes_auth, routes_profile, routes_documents, routes_privacy, routes_search, routes_area,
-                   routes_ai, routes_admin, routes_agencies, routes_rural):
+                   routes_ai, routes_admin, routes_agencies, routes_rural, routes_near, routes_pwa):
         app.include_router(module.router)
     app.include_router(routes_agencies.candidates_router)
     return app

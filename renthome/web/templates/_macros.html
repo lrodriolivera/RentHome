@@ -4,3 +4,14 @@
   {% for m in messages %}<p class="notice {{ 'error' if m.kind == 'error' else '' }}" role="status">{{ m.text }}</p>{% endfor %}
 {% endmacro %}
 {% macro navlink(href, label) %}<a href="{{ href }}"{% if path == href %} aria-current="page"{% endif %}>{{ label }}</a>{% endmacro %}
+{# Iconos de trazo (24×24) para la barra inferior del móvil y los botones. Decorativos: el texto va al lado. #}
+{% macro icon(name) %}<svg class="icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+{%- if name == "home" %}<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>
+{%- elif name == "pisos" %}<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h2M14 7h2M8 11h2M14 11h2M8 15h2M14 15h2"/>
+{%- elif name == "pin" %}<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>
+{%- elif name == "pueblo" %}<path d="M2 21h20"/><path d="M4 21v-8l5-4 5 4v8"/><path d="M14 21V11l3-2.5L20 11v10"/><path d="M8 21v-4h2v4"/>
+{%- elif name == "star" %}<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/>
+{%- elif name == "menu" %}<path d="M4 6h16M4 12h16M4 18h16"/>
+{%- elif name == "install" %}<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>
+{%- endif %}</svg>{% endmacro %}
+{% macro pin() %}{{ icon("pin") }}{% endmacro %}

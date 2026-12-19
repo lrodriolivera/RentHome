@@ -14,6 +14,7 @@
         {% if m.fit_score is not none %}<span class="tag fit">encaje {{ m.fit_score }}/10</span>{% endif %}
         <span class="tag">{% if l.bedrooms is none %}hab. sin confirmar{% elif l.bedrooms == 0 %}estudio{% else %}{{ l.bedrooms }} hab.{% endif %}</span>
         {% if l.size_m2 %}<span class="tag">{{ l.size_m2 }} m²</span>{% endif %}
+        {% if m.distance_km is not none %}<span class="tag near">{{ "aquí" if m.distance_km < 1 else "a %d km"|format(m.distance_km|round|int) }}</span>{% endif %}
         {% if m.town %}<a class="tag" href="/municipios/{{ m.town.code }}">{{ m.town.name }}{% if m.town.population < 20000 %} · {{ m.town.population|thousands }} hab.{% endif %}</a>
         {% else %}<span class="tag">{{ l.place or catalog.AREAS.get(l.area, l.area) }}</span>{% endif %}
         {% if m.town_unknown %}<span class="tag" title="No se ha podido identificar el municipio del anuncio">tamaño del pueblo sin confirmar</span>{% endif %}

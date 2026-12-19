@@ -102,11 +102,90 @@ document.addEventListener("click", async (event) => {
 (() => {
   document.querySelectorAll("form[data-autosubmit]").forEach((form) => {
     form.addEventListener("change", (event) => {
-      if (event.target.matches("select, input[type=checkbox]")) {
+      if (event.target.matches("select, input[type=checkbox], input[type=radio]")) {
         const page = form.querySelector("input[name=pagina]");
         if (page) page.remove();
         form.requestSubmit();
       }
     });
   });
+})();
+
+// «Cerca de mí»: pide la posición al GPS del móvil y abre /cerca con ella redondeada a dos
+// decimales (≈1 km). Sin JavaScript, el enlace lleva a /cerca, donde se puede elegir un pueblo.
+(() => {
+  const DECIMALS = 2;
+  const OPTIONS = { enableHighAccuracy: false, timeout: 15000, maximumAge: 5 * 60 * 1000 };
+  const ERRORS = {
+    1: "No has dado permiso para usar tu ubicación. Actívalo en los ajustes del navegador para esta web, o elige un pueblo.",
+    2: "El móvil no ha podido saber dónde estás. Comprueba que la ubicación está activada, o elige un pueblo.",
+    3: "La ubicación ha tardado demasiado. Inténtalo otra vez, mejor con cobertura o al aire libre.",
+  };
+  const status = () => document.querySelector("[data-locate-status]");
+  const say = (text, isError) => {
+    const box = status();
+    if (box) { box.textContent = text; box.classList.toggle("error", Boolean(isError)); return; }
+    if (isError) window.alert(text);
+  };
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-locate]");
+    if (!button) return;
+    if (!("geolocation" in navigator) || !window.isSecureContext) return; // sigue el enlace a /cerca
+    event.preventDefault();
+    if (button.getAttribute("aria-busy") === "true") return;
+    button.setAttribute("aria-busy", "true");
+    say("Buscando tu ubicación…");
+    navigator.geolocation.getCurrentPosition((position) => {
+      const params = new URLSearchParams(button.dataset.params || "");
+      params.set("lat", position.coords.latitude.toFixed(DECIMALS));
+      params.set("lon", position.coords.longitude.toFixed(DECIMALS));
+      params.delete("desde");
+      say("Ubicación encontrada. Cargando lo que hay cerca…");
+      window.location.assign(`/cerca?${params.toString()}`);
+    }, (error) => {
+      button.removeAttribute("aria-busy");
+      if (!status() && window.location.pathname !== "/cerca") { window.location.assign("/cerca?gps=error"); return; }
+      say(ERRORS[error.code] || "No se ha podido obtener la ubicación.", true);
+    }, OPTIONS);
+  });
+})();
+
+// App instalable: registra el service worker, ofrece «Instalar la app» cuando el navegador lo
+// permite y, en el iPhone (que no tiene ese aviso), explica cómo añadirla a la pantalla de inicio.
+(() => {
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+    });
+  }
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  const button = document.querySelector("[data-install]");
+  let pending = null;
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    pending = event;
+    if (button) button.hidden = false;
+  });
+  button?.addEventListener("click", async () => {
+    if (!pending) return;
+    pending.prompt();
+    await pending.userChoice;
+    pending = null;
+    button.hidden = true;
+  });
+  window.addEventListener("appinstalled", () => { if (button) button.hidden = true; });
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const hint = document.querySelector("[data-install-ios]");
+  if (hint && ios && !standalone) hint.hidden = false;
+})();
+
+// Menú «Más» del móvil: se cierra con Escape, al elegir un enlace y al volver atrás
+// (el navegador puede restaurar la página con la casilla todavía marcada).
+(() => {
+  const toggle = document.getElementById("menu");
+  if (!toggle) return;
+  const close = () => { toggle.checked = false; };
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });
+  window.addEventListener("pageshow", close);
+  document.querySelector(".rail .nav")?.addEventListener("click", (event) => { if (event.target.closest("a")) close(); });
 })();

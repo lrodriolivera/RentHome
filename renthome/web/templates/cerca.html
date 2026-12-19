@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% from "_macros.html" import flashes, icon with context %}
+{% from "_towns.html" import town_list with context %}
+{% block title %}Cerca de mí{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow">Cerca de mí</p>
+  {% if results %}
+  <h1>{% if query.origin %}Alrededor de <em>{{ results.here.name }}</em>.{% else %}Estás {{ "en" if results.here_km < 3 else "cerca de" }} <em>{{ results.here.name }}</em>.{% endif %}</h1>
+  <p>{{ results.here.province_name }} · {{ catalog.REGIONS[results.here.region] }}. Pisos, viviendas municipales y pueblos a menos de {{ query.radius }} km{% if not query.origin %} de tu posición{% endif %}.</p>
+  {% else %}
+  <h1>Busca alrededor de ti.</h1>
+  <p>Usa el GPS del móvil para ver los pisos en alquiler, las viviendas municipales y las ayudas de los pueblos que tienes cerca.</p>
+  {% endif %}
+</header>
+{{ flashes() }}
+
+{% if gps_failed %}<p class="notice info" role="alert">No se ha podido saber tu ubicación. Comprueba que el móvil la tiene activada y que has dado permiso a esta web, o elige un pueblo.</p>{% endif %}
+{% if query.outside %}<p class="notice info" role="alert">Tu ubicación está fuera de España, y aquí solo hay ofertas españolas. Elige un pueblo para buscar a su alrededor.</p>{% endif %}
+
+<section class="locate panel" aria-labelledby="donde">
+  <h2 id="donde" class="sr-only">Desde dónde buscar</h2>
+  <div class="locate-main">
+    <a class="btn locate-btn locate-primary" href="/cerca" data-locate data-params="{{ urlencode(query.params(lat='', lon='', desde='')) }}">{{ icon("pin") }}<span>{{ "Actualizar mi ubicación" if results and not query.origin else "Usar mi ubicación" }}</span></a>
+    <p class="small muted locate-status" data-locate-status role="status" aria-live="polite">Tu posición no se guarda: se redondea a 1 km y solo se usa para esta búsqueda.</p>
+  </div>
+  <form class="locate-town" method="get" action="/cerca">
+    <label for="c-desde">o busca alrededor de un pueblo</label>
+    <div class="finder-search">
+      <input id="c-desde" name="desde" type="search" autocomplete="off" list="c-lista" data-municipios data-single
+             value="{{ query.origin.label if query.origin else '' }}" placeholder="Nombre del pueblo">
+      <datalist id="c-lista"></datalist>
+      <input type="hidden" name="radio" value="{{ query.radius }}">
+      <button class="btn btn-ghost" type="submit">Buscar</button>
+    </div>
+  </form>
+</section>
+
+{% if results %}
+<form class="near-filters" method="get" action="/cerca" data-autosubmit aria-label="Filtros">
+  {% if query.origin %}<input type="hidden" name="desde" value="{{ query.origin.code }}">
+  {% else %}<input type="hidden" name="lat" value="{{ '%.2f'|format(query.point[0]) }}"><input type="hidden" name="lon" value="{{ '%.2f'|format(query.point[1]) }}">{% endif %}
+  <fieldset class="segmented">
+    <legend>Distancia</legend>
+    {% for r in radii %}<label class="check"><input type="radio" name="radio" value="{{ r }}"{% if query.radius == r %} checked{% endif %}><span>{{ r }} km</span></label>{% endfor %}
+  </fieldset>
+  <div class="near-selects">
+    <div class="field"><label for="c-tipo">Tipo</label>
+      <select id="c-tipo" name="tipo"><option value="">Todos</option>{% for k, v in catalog.PROPERTY_TYPES.items() %}<option value="{{ k }}"{% if query.property_type == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="c-precio">Precio máx.</label>
+      <select id="c-precio" name="precio"><option value="">Sin límite</option>{% for p in prices %}<option value="{{ p }}"{% if query.max_price == p %} selected{% endif %}>{{ p|money }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="c-hab">Habitaciones</label>
+      <select id="c-hab" name="hab"><option value="">Cualquiera</option>{% for n in (1, 2, 3, 4) %}<option value="{{ n }}"{% if query.min_bedrooms == n %} selected{% endif %}>{{ n }} o más</option>{% endfor %}</select></div>
+    <div class="field"><label for="c-orden">Ordenar</label>
+      <select id="c-orden" name="orden">{% for k, v in sorts.items() %}<option value="{{ k }}"{% if query.sort == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+  </div>
+  <noscript><button class="btn btn-sm" type="submit">Aplicar</button></noscript>
+</form>
+
+<nav class="near-summary" aria-label="Resultados">
+  <a href="#pisos"><strong class="num">{{ results.listings|length }}</strong> {{ "piso" if results.listings|length == 1 else "pisos" }}</a>
+  <a href="#oportunidades"><strong class="num">{{ results.programs|length }}</strong> {{ "oportunidad" if results.programs|length == 1 else "oportunidades" }}</a>
+  <a href="#pueblos"><strong class="num">{{ results.towns_in_radius|thousands }}</strong> {{ "municipio" if results.towns_in_radius == 1 else "municipios" }}</a>
+</nav>
+
+<section class="stack" id="pisos" aria-labelledby="h-pisos">
+  <h2 id="h-pisos">Pisos y casas en alquiler</h2>
+  {% if matches %}{% include "_tickets.html" %}
+  {% else %}
+  <div class="empty"><p>No hay anuncios a menos de {{ query.radius }} km{% if query.property_type or query.max_price or query.min_bedrooms %} con estos filtros{% endif %}.</p>
+    {% set wider = radii|select(">", query.radius)|first %}
+    {% if wider %}<p class="small"><a href="/cerca?{{ urlencode(query.params(radio=wider)) }}">Ampliar a {{ wider }} km</a></p>{% endif %}</div>
+  {% endif %}
+</section>
+
+<section class="stack" id="oportunidades" aria-labelledby="h-op">
+  <div class="results-head"><h2 id="h-op">Viviendas municipales y ayudas</h2>
+    <a class="linklike small" href="/pueblos?enviado=1&amp;provincia={{ results.here.province }}">Las de toda la provincia →</a></div>
+  {% if results.programs %}
+  <div class="offers">{% for item in results.programs %}{% set p = item.program %}
+    <article class="offer status-{{ p.status }}">
+      <div class="offer-side"><span class="offer-kind">{{ catalog.PROGRAM_KINDS[p.kind] }}</span>
+        <strong class="offer-status">{{ catalog.PROGRAM_STATUS[p.status] }}</strong>
+        {% if p.deadline and p.status == "abierto" %}<span class="small">hasta el {{ p.deadline.strftime("%d/%m/%Y") }}</span>{% endif %}</div>
+      <div class="offer-body">
+        <h3><a href="/pueblos/{{ p.id }}">{{ p.name }}</a></h3>
+        <div class="tags"><span class="tag near">{{ "aquí" if item.km < 1 else "a %d km"|format(item.km|round|int) }}</span>
+          <a class="tag" href="/municipios/{{ item.town.code }}">{{ item.town.name }} · {{ item.town.population|thousands }} hab.</a></div>
+        {% if p.aid %}<p class="small"><strong>{{ p.aid }}</strong></p>{% endif %}
+      </div>
+    </article>{% endfor %}</div>
+  {% else %}<p class="empty">Ningún ayuntamiento a menos de {{ query.radius }} km tiene ahora viviendas u ofertas registradas.</p>{% endif %}
+</section>
+
+<section class="stack" id="pueblos" aria-labelledby="h-pueblos">
+  <h2 id="h-pueblos">Pueblos alrededor</h2>
+  {% if results.towns %}{{ town_list(results.towns) }}
+    {% if results.towns_in_radius > results.towns|length %}<p class="small muted">Se muestran los {{ results.towns|length }} más cercanos, primero los que tienen ofertas, de {{ results.towns_in_radius|thousands }} municipios a menos de {{ query.radius }} km.</p>{% endif %}
+  {% else %}<p class="empty">Ningún municipio a menos de {{ query.radius }} km.</p>{% endif %}
+</section>
+<p class="muted small">La distancia se mide hasta el centro de cada municipio: los anuncios no dan la dirección exacta. Coordenadas de los municipios: Wikidata.</p>
+{% endif %}
+{% endblock %}
