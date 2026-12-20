@@ -1,12 +1,22 @@
 {% extends "base.html" %}
 {% from "_macros.html" import csrf, flashes, navlink with context %}
+{% from "_towns.html" import town_list with context %}
 {% block title %}Guardados{% endblock %}
 {% block content %}
 <header class="page-head"><p class="eyebrow">Guardados</p><h1>Los que te interesan.</h1>
-  <p>Tu lista corta. Desde aquí puedes preparar el mensaje para la inmobiliaria.</p></header>
+  <p>Tu lista corta de pisos y de municipios.</p></header>
 {{ flashes() }}
+<section class="stack" aria-labelledby="g-pisos">
+<h2 id="g-pisos">Pisos <span class="muted">({{ matches|length }})</span></h2>
 {% if matches %}{% include "_tickets.html" %}{% else %}
 <p class="empty">Aún no has guardado ningún piso. Pulsa «☆ Guardar» en los que te gusten de <a href="/pisos">tu búsqueda</a>.</p>{% endif %}
+</section>
+<section class="stack" aria-labelledby="g-municipios">
+<h2 id="g-municipios">Municipios <span class="muted">({{ towns|length }})</span></h2>
+{% if towns %}{{ town_list(towns) }}
+<p class="small muted">Con «Explorar la zona» ves cómo es cada pueblo: servicios, transporte, ocio, fotos y un resumen.</p>
+{% else %}<p class="empty">Aún no has guardado ningún municipio. Pulsa «☆ Guardar» en los que te gusten de <a href="/municipios">Municipios</a> o de <a href="/cerca">Cerca de mí</a>.</p>{% endif %}
+</section>
 {% if hidden_count %}
 <section class="row spread panel">
   <span>Has descartado {{ hidden_count }} {{ "anuncio" if hidden_count == 1 else "anuncios" }}; no aparecen en tus búsquedas.</span>

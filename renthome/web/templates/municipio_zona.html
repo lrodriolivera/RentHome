@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, flashes with context %}
+{% from "_towns.html" import save_town with context %}
+{% block title %}Cómo es {{ town.name }}{% endblock %}
+{% block head %}{% if pending %}<meta http-equiv="refresh" content="6">{% endif %}{% endblock %}
+{% block content %}
+{% set place = town.name %}
+<header class="page-head">
+  <p class="eyebrow">Explorar la zona · <a href="/municipios/{{ town.code }}">{{ town.name }}</a> · {{ town.province_name }}</p>
+  <h1>Cómo es {{ town.name }}</h1>
+  <p>{{ town.population|thousands }} habitantes · {{ catalog.REGIONS[town.region] }} · <a href="/municipios/{{ town.code }}">ver sus pisos y oportunidades</a></p>
+  <div class="row">{{ save_town(town, is_saved, action) }}</div>
+</header>
+{{ flashes() }}
+{% set subject = "del municipio" %}
+{% set radius_note %}Distancias en línea recta desde el centro de {{ town.name }} (radio de 1,5 km; playas y ferri hasta 3 km). Si en el pueblo no hay supermercado, farmacia, centro de salud, colegio o tren, se indica el más cercano hasta 30 km.{% endset %}
+{% include "_area_report.html" %}
+{% endblock %}

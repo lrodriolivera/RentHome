@@ -1,7 +1,13 @@
-{# Lista de municipios. Cada elemento tiene town, listings, programs, offers y, si se buscó cerca, km. #}
-{% macro town_list(items) %}
+{# Botón de guardar un municipio. `back` es a dónde volver. #}
+{% macro save_town(town, saved, back) %}
+<form class="town-save" method="post" action="/municipios/{{ town.code }}/guardar"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ back }}">
+  <button class="chip-btn {{ 'on' if saved else '' }}" type="submit" aria-pressed="{{ 'true' if saved else 'false' }}" aria-label="{{ 'Quitar de guardados' if saved else 'Guardar' }} {{ town.name }}">{{ "★ Guardado" if saved else "☆ Guardar" }}</button></form>
+{% endmacro %}
+{# Lista de municipios. Cada elemento tiene town, listings, programs, offers y, si se buscó cerca, km.
+   Con `saved_towns` (códigos guardados) y `back` en el contexto, cada fila lleva su botón de guardar. #}
+{% macro town_list(items) %}{% set saved = saved_towns|default([]) %}
 <ol class="town-list">{% for r in items %}{% set t = r.town %}
-  <li><a class="town-row{% if r.offers %} has-offers{% endif %}" href="/municipios/{{ t.code }}">
+  <li{% if t.code in saved %} class="is-saved"{% endif %}><a class="town-row{% if r.offers %} has-offers{% endif %}" href="/municipios/{{ t.code }}">
     <span class="town-name"><strong>{{ t.name }}</strong>
       <span class="town-where">{% if r.km is defined %}{{ "aquí" if r.km < 1 else "a %d km"|format(r.km|round|int) }} · {% endif %}{{ t.province_name }} · {{ catalog.REGIONS[t.region] }}</span></span>
     <span class="town-pop"><strong class="num">{{ t.population|thousands }}</strong> hab. <span class="town-size size-{{ t.size }}">{{ t.size }}</span></span>
@@ -10,6 +16,10 @@
       {% if r.programs %}<span class="badge ok">{{ r.programs }} {{ "oportunidad" if r.programs == 1 else "oportunidades" }}</span>{% endif %}
       {% if not r.offers %}<span class="muted small">sin ofertas ahora</span>{% endif %}
     </span>
-  </a></li>{% endfor %}
+  </a>
+  {% if saved_towns is defined %}<div class="town-actions">
+    {% if t.code in saved %}<a class="linklike small" href="/municipios/{{ t.code }}/zona">Explorar la zona</a>{% endif %}
+    {{ save_town(t, t.code in saved, back|default("/municipios")) }}
+  </div>{% endif %}</li>{% endfor %}
 </ol>
 {% endmacro %}

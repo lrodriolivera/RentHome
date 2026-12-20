@@ -18,14 +18,39 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import (agencies, programs, routes_admin, routes_agencies, routes_ai, routes_area, routes_auth, routes_documents,
-               routes_home, routes_near, routes_passkeys, routes_privacy, routes_profile, routes_pwa, routes_rural, routes_search, rural,
-               territory)
+from . import (
+    agencies,
+    programs,
+    routes_admin,
+    routes_agencies,
+    routes_ai,
+    routes_area,
+    routes_auth,
+    routes_documents,
+    routes_home,
+    routes_near,
+    routes_passkeys,
+    routes_privacy,
+    routes_profile,
+    routes_pwa,
+    routes_rural,
+    routes_search,
+    routes_towns,
+    rural,
+    territory,
+    town_report,
+)
 from . import criteria as criteria_lib
 from .ai import LLM
 from .area_report import AreaReportRunner
 from .config import SESSION_MAX_AGE_SECONDS, Settings, load_settings
-from .db import Base, add_missing_columns, make_engine, make_session_factory, session_scope
+from .db import (
+    Base,
+    add_missing_columns,
+    make_engine,
+    make_session_factory,
+    session_scope,
+)
 from .deps import LoginRequired, render
 from .limits import BodyLimitMiddleware
 from .notifications import Mailer, notify_saved_searches
@@ -63,7 +88,7 @@ def _local(value):
         zone = ZoneInfo(os.environ.get("TZ") or "Europe/Madrid")
     except ZoneInfoNotFoundError:
         return value
-    return value.replace(tzinfo=dt.timezone.utc).astimezone(zone)
+    return value.replace(tzinfo=dt.UTC).astimezone(zone)
 
 
 def _format_date(value) -> str:
@@ -139,6 +164,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if settings.crawl_enabled:
             worker.start()
             app.state.area_runner.resume()
+            town_report.resume(app.state.area_runner)
             app.state.area_runner.start_scanner()
         yield
         worker.stop()
@@ -198,7 +224,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
     for module in (routes_home, routes_auth, routes_passkeys, routes_profile, routes_documents, routes_privacy, routes_search, routes_area,
-                   routes_ai, routes_admin, routes_agencies, routes_rural, routes_near, routes_pwa):
+                   routes_ai, routes_admin, routes_agencies, routes_towns, routes_rural, routes_near, routes_pwa):
         app.include_router(module.router)
     app.include_router(routes_agencies.candidates_router)
     return app

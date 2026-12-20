@@ -54,6 +54,7 @@ def build_export(db: Session, settings: Settings, user: User, out: IO[bytes]) ->
         "perfil": {**_columns(user.profile), "id_number": read_id_number(settings, user)},
         "busqueda": _columns(user.preference),
         "accesos_con_huella_o_rostro": [_columns(p, skip=("sign_count",)) for p in user.passkeys],
+        "municipios_guardados": [_columns(t) for t in user.saved_towns],
         "documentos": [_columns(d, skip=("storage_name",)) for d in user.documents],
         "busquedas_guardadas": [_columns(s) for s in user.saved_searches],
         "anuncios_guardados_o_descartados": [

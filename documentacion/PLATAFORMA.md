@@ -33,6 +33,18 @@ guía para **irse a vivir a un pueblo**: viviendas municipales, ayudas, ventajas
   descargadas el 19/12/2026 y comprobadas: cubren los 8.132 municipios y todas caen dentro de su provincia.
 - La cabecera `Permissions-Policy` permite `geolocation=(self)`.
 
+### Municipios guardados y «Explorar la zona» de un pueblo
+
+En cualquier lista de municipios (Municipios, Cerca de mí) y en la ficha de cada uno hay un botón
+«☆ Guardar». Los guardados salen en **Guardados → Municipios**, con el enlace «Explorar la zona».
+
+- El informe del municipio (`town_report.py`, tabla `town_reports`) es el mismo que el de la zona de un
+  piso: servicios de OpenStreetMap, Wikipedia, fotos de Commons y resumen de la IA. Se hace una vez por
+  municipio y sirve para todos los usuarios; comparte el límite de 15 informes por usuario y día.
+- No hace falta ubicarlo en el mapa: usa el punto de `municipios_coordenadas.csv`.
+- Si en el pueblo (1,5 km) falta supermercado, farmacia, centro de salud, colegio o tren, se busca el más
+  cercano a 10 km y, si no, a 30 km. Las distancias son en línea recta.
+
 ### Entrar con huella o rostro
 
 En **Cuenta → Entrar con huella o rostro** cada usuario activa el lector biométrico de su móvil

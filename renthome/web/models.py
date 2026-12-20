@@ -41,6 +41,7 @@ class User(Base):
     documents: Mapped[list["Document"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     saved_searches: Mapped[list["SavedSearch"]] = relationship(cascade="all, delete-orphan")
     listing_states: Mapped[list["UserListing"]] = relationship(cascade="all, delete-orphan")
+    saved_towns: Mapped[list["UserTown"]] = relationship(cascade="all, delete-orphan", order_by="UserTown.created_at")
     passkeys: Mapped[list["Passkey"]] = relationship(cascade="all, delete-orphan", order_by="Passkey.created_at")
 
     @property
@@ -341,6 +342,32 @@ class AreaReport(Base):
     lon: Mapped[float | None] = mapped_column(Float, nullable=True)
     facts_json: Mapped[str] = mapped_column(Text, default="")             # datos de OSM, Wikipedia y Commons
     story_json: Mapped[str] = mapped_column(Text, default="")             # resumen redactado por la IA
+    error: Mapped[str] = mapped_column(String(200), default="")           # o aviso, si el informe es parcial
+    requested_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class UserTown(Base):
+    """Municipio que un usuario ha guardado para seguirlo."""
+    __tablename__ = "user_towns"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    town_code: Mapped[str] = mapped_column(String(5), primary_key=True)   # código INE
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class TownReport(Base):
+    """Informe de cómo es un municipio (datos públicos + resumen de la IA). Sin datos personales."""
+    __tablename__ = "town_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    town_code: Mapped[str] = mapped_column(String(5), unique=True)
+    status: Mapped[str] = mapped_column(String(10), default="queued", index=True)  # queued | running | done | failed
+    lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lon: Mapped[float | None] = mapped_column(Float, nullable=True)
+    facts_json: Mapped[str] = mapped_column(Text, default="")
+    story_json: Mapped[str] = mapped_column(Text, default="")
     error: Mapped[str] = mapped_column(String(200), default="")           # o aviso, si el informe es parcial
     requested_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)

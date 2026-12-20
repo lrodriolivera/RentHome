@@ -210,6 +210,24 @@ def overpass_query(lat: float, lon: float, radius: int) -> str:
     return f"[out:json][timeout:60];({''.join(selectors)});out center tags 400;"
 
 
+# Lo imprescindible del día a día: si no está en el pueblo, se busca en la comarca.
+ESSENTIALS = ("super", "farmacia", "salud", "educacion", "tren")
+FURTHER_RADII_M = (10_000, 30_000)
+_ESSENTIAL_SELECTORS = {
+    "super": ('nwr["shop"="supermarket"]',),
+    "farmacia": ('nwr["amenity"="pharmacy"]',),
+    "salud": ('nwr["amenity"~"^(clinic|doctors|hospital)$"]', 'nwr["healthcare"~"^(centre|clinic|hospital)$"]'),
+    "educacion": ('nwr["amenity"~"^(school|kindergarten)$"]',),
+    "tren": ('nwr["railway"~"^(station|halt)$"]',),
+}
+
+
+def further_query(lat: float, lon: float, radius: int, categories: list[str]) -> str:
+    around = f"(around:{radius},{lat:.5f},{lon:.5f})"
+    selectors = "".join(f"{selector}{around};" for key in categories for selector in _ESSENTIAL_SELECTORS[key])
+    return f"[out:json][timeout:60];({selectors});out center tags 1000;"
+
+
 def _series(title: str) -> str:
     """Nombre de un archivo sin números, extensión ni sufijos: «Puerto 1.jpg» y «Puerto 2.jpg» son la misma serie."""
     base = norm(title.removeprefix("File:").rsplit(".", 1)[0])
@@ -271,6 +289,18 @@ class AreaSources:
     def nearby(self, lat: float, lon: float, area: str) -> dict[str, dict]:
         payload = self.overpass(overpass_query(lat, lon, RADIUS_M.get(area, DEFAULT_RADIUS_M)))
         return summarise_pois(payload.get("elements") or [], lat, lon)
+
+    def further(self, lat: float, lon: float, categories: list[str]) -> dict[str, dict]:
+        """Lo más cercano de cada categoría que falta, ampliando el radio hasta encontrarlo."""
+        found: dict[str, dict] = {}
+        for radius in FURTHER_RADII_M:
+            missing = [key for key in categories if key in _ESSENTIAL_SELECTORS and key not in found]
+            if not missing:
+                break
+            payload = self.overpass(further_query(lat, lon, radius, missing))
+            summary = summarise_pois(payload.get("elements") or [], lat, lon)
+            found.update({key: summary[key] for key in missing if summary[key]["count"]})
+        return found
 
     def wikipedia(self, lat: float, lon: float, names: list[str]) -> dict | None:
         found = self._json("get", WIKIPEDIA_API, params={

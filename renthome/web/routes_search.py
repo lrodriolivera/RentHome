@@ -164,7 +164,10 @@ def favourites(request: Request, user: User = Depends(require_user), db: Session
                             read_reason=lambda state: read_fit_reason(settings, state))
     hidden = db.scalar(select(func.count()).select_from(UserListing).where(
         UserListing.user_id == user.id, UserListing.state == "hidden"))
-    return render(request, "favourites.html", user=user, matches=matches, hidden_count=hidden or 0, back="/favoritos")
+    from .routes_towns import saved_rows  # import tardío: routes_towns usa safe_next de este módulo
+    towns = saved_rows(db, user)
+    return render(request, "favourites.html", user=user, matches=matches, hidden_count=hidden or 0, back="/favoritos",
+                  towns=towns, saved_towns={r.town.code for r in towns})
 
 
 @router.post("/favoritos/restaurar-descartados", dependencies=[Depends(verify_csrf)])

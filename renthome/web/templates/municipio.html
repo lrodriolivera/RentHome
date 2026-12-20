@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import flashes with context %}
+{% from "_towns.html" import save_town with context %}
 {% block title %}{{ town.name }}{% endblock %}
 {% block content %}
 <header class="page-head">
@@ -9,6 +10,10 @@
     <span class="tag">{{ town.population|thousands }} habitantes (INE 2026)</span>
     {% if town.population < 5000 %}<span class="tag ok">pueblo pequeño</span>{% endif %}
     <span class="tag">código INE {{ town.code }}</span>
+  </div>
+  <div class="row town-head-actions">
+    {{ save_town(town, is_saved, back) }}
+    <a class="btn btn-ghost btn-sm" href="/municipios/{{ town.code }}/zona">Explorar la zona</a>
   </div>
 </header>
 {{ flashes() }}

@@ -23,7 +23,15 @@ from . import catalog
 from .ai import LLM, LLMUnavailable, as_text, interactive
 from .area_sources import CATEGORIES, AreaSources, Location, SourceError
 from .criteria import search_areas
-from .models import AreaReport, Listing, SavedSearch, SearchPreference, User, utcnow, visible_listing
+from .models import (
+    AreaReport,
+    Listing,
+    SavedSearch,
+    SearchPreference,
+    User,
+    utcnow,
+    visible_listing,
+)
 
 log = logging.getLogger("renthome.area")
 
@@ -116,9 +124,9 @@ def gather(sources: AreaSources, area: str, locality: str, municipality: str) ->
     return location, facts
 
 
-def facts_prompt(listing: Listing, locality: str, municipality: str, facts: dict) -> str:
-    lines = [f"Vivienda: {listing.title} ({catalog.AREAS.get(listing.area, listing.area)})",
-             f"Sector: {locality} · municipio: {municipality}", f"Ubicación aproximada: {facts.get('label', '')}", ""]
+def facts_lines(facts: dict) -> list[str]:
+    """Los datos públicos de un lugar, en líneas para la IA."""
+    lines = []
     for key, (label, _) in CATEGORIES.items():
         info = (facts.get("pois") or {}).get(key)
         if not info:
@@ -130,12 +138,18 @@ def facts_prompt(listing: Listing, locality: str, municipality: str, facts: dict
         lines += ["", f"Wikipedia ({wiki['title']}): {wiki['extract']}"]
     if facts.get("missing"):
         lines += ["", f"Datos no disponibles: {', '.join(facts['missing'])}"]
-    return "DATOS DE LA ZONA\n" + "\n".join(lines)
+    return lines
 
 
-def narrate(llm: LLM, listing: Listing, locality: str, municipality: str, facts: dict) -> dict:
+def facts_prompt(listing: Listing, locality: str, municipality: str, facts: dict) -> str:
+    lines = [f"Vivienda: {listing.title} ({catalog.AREAS.get(listing.area, listing.area)})",
+             f"Sector: {locality} · municipio: {municipality}", f"Ubicación aproximada: {facts.get('label', '')}", ""]
+    return "DATOS DE LA ZONA\n" + "\n".join(lines + facts_lines(facts))
+
+
+def ask_story(llm: LLM, system: str, prompt: str) -> dict:
     with interactive():
-        answer = llm.chat_json(STORY_SYSTEM, facts_prompt(listing, locality, municipality, facts), max_tokens=900)
+        answer = llm.chat_json(system, prompt, max_tokens=900)
     story = {field: as_text(answer.get(field), limit) for field, limit in STORY_TEXT_FIELDS.items()}
     for field in STORY_LIST_FIELDS:
         items = answer.get(field) if isinstance(answer.get(field), list) else []
@@ -143,6 +157,10 @@ def narrate(llm: LLM, listing: Listing, locality: str, municipality: str, facts:
     if not story["resumen"]:
         raise LLMUnavailable("respuesta vacía")
     return story
+
+
+def narrate(llm: LLM, listing: Listing, locality: str, municipality: str, facts: dict) -> dict:
+    return ask_story(llm, STORY_SYSTEM, facts_prompt(listing, locality, municipality, facts))
 
 
 def _cached(db: Session, key: str, exclude_id: int) -> AreaReport | None:
@@ -242,6 +260,17 @@ class AreaReportRunner:
     def submit(self, report_id: int) -> None:
         self._pool.submit(self._run, report_id)
 
+    def submit_job(self, job, *args) -> None:
+        """Otros informes (p. ej. los de municipios) comparten la misma cola, de uno en uno."""
+        self._pool.submit(self._guarded, job, *args)
+
+    @staticmethod
+    def _guarded(job, *args) -> None:
+        try:
+            job(*args)
+        except Exception:
+            log.exception("Fallo en un informe en segundo plano")
+
     def _run(self, report_id: int) -> None:
         try:
             run_report(self.factory, report_id, self.sources, self.llm)
@@ -295,13 +324,13 @@ class AreaReportRunner:
         self._pool.shutdown(wait=False, cancel_futures=True)
 
 
-def can_refresh(report: AreaReport) -> bool:
+def can_refresh(report) -> bool:
     if report.status == "failed" or (report.status == "done" and not report.story_json):
         return True  # falló, o falta el resumen de la IA
     return report.status == "done" and utcnow() - report.updated_at >= dt.timedelta(days=REFRESH_AFTER_DAYS)
 
 
-def decode(report: AreaReport | None) -> tuple[dict, dict]:
+def decode(report) -> tuple[dict, dict]:
     if report is None:
         return {}, {}
     try:

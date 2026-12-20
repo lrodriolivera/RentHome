@@ -21,4 +21,4 @@ def near_me(request: Request, user: User = Depends(require_user), db: Session = 
     back = "/cerca" + (f"?{urlencode(query.params())}" if query.point else "")
     return render(request, "cerca.html", user=user, query=query, results=results, radii=nearby.RADII,
                   sorts=nearby.SORTS, prices=PRICE_STEPS, matches=results.listings if results else [],
-                  back=back, urlencode=urlencode, gps_failed=request.query_params.get("gps") == "error")
+                  back=back, urlencode=urlencode, saved_towns={s.town_code for s in user.saved_towns}, gps_failed=request.query_params.get("gps") == "error")

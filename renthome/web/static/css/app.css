@@ -569,3 +569,17 @@ section[id] { scroll-margin-top: 5rem; }
 .passkey-list li + li { border-top: 1px solid var(--line); }
 .passkey-device { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
 .passkey-device > span { display: flex; flex-direction: column; }
+
+/* Municipios guardados: cada fila lleva sus acciones a la derecha */
+.town-list li { display: flex; align-items: center; }
+.town-list li > .town-row { flex: 1; min-width: 0; }
+.town-list li.is-saved { background: var(--accent-wash); }
+.town-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; padding: 0 1.2rem 0 0.25rem; flex: none; }
+.town-save { display: inline-flex; }
+.town-save .chip-btn { white-space: nowrap; }
+.town-head-actions { margin-top: 0.75rem; align-items: center; }
+@media (max-width: 40rem) {
+  .town-list li { flex-direction: column; align-items: stretch; }
+  .town-actions { justify-content: space-between; padding: 0 1.2rem 0.85rem; }
+  .town-actions > :only-child { margin-left: auto; }
+}

@@ -164,7 +164,9 @@ def towns(request: Request, user: User = Depends(require_user), db: Session = De
     return render(request, "municipios.html", user=user, query=query, rows=shown, total=len(rows), page=page,
                   pages=pages, chips=town_search.summary(query), sorts=town_search.SORTS,
                   province_options=town_search.province_options(), highlights=active[:18],
-                  regions=town_search.regions_with_activity(active), urlencode=urlencode)
+                  regions=town_search.regions_with_activity(active), urlencode=urlencode,
+                  saved_towns={s.town_code for s in user.saved_towns},
+                  back=request.url.path + (f"?{request.url.query}" if request.url.query else ""))
 
 
 @router.get("/municipios/{code}")
@@ -177,7 +179,8 @@ def town_page(code: str, request: Request, user: User = Depends(require_user), d
     rows = [(p, *programs.checks(p, user, town, today)) for p in related]
     agencies = [a for a in db.scalars(select(Agency).where(Agency.enabled)) if town.area in a.area_list]
     return render(request, "municipio.html", user=user, town=town, region=catalog.REGIONS.get(town.region, ""),
-                  programs=rows, listings=_town_listings(db, town), agencies=agencies, back=f"/municipios/{code}")
+                  programs=rows, listings=_town_listings(db, town), agencies=agencies, back=f"/municipios/{code}",
+                  is_saved=any(s.town_code == town.code for s in user.saved_towns))
 
 
 # ---------- contactar con quien ofrece un piso ----------
