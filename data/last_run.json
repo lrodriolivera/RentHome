@@ -1,25 +1,15 @@
 {
- "date": "2026-12-17",
+ "date": "2026-12-21",
  "scanned": 470,
- "matching": 11,
- "new": [
-  "aea51bfffdd9",
-  "53e83ba4cd1f",
-  "21e61914b090",
-  "02d0bb1b5ac1"
- ],
+ "matching": 10,
+ "new": [],
  "price_drops": [
-  "53e83ba4cd1f",
-  "e723da275efe"
+  "02d0bb1b5ac1",
+  "644ec0bda5de"
  ],
- "back": [
-  "79e4d834b8a7"
- ],
+ "back": [],
  "gone": [
-  "2b56f07b78fd",
-  "4b88a7bf9fa5",
-  "f1dfe2d5f1c6",
-  "f2b590c14a27"
+  "79e4d834b8a7"
  ],
  "errors": [
   "Roxire: no se encontraron fichas (¿cambió la web?)"

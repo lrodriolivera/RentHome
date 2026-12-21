@@ -30,14 +30,14 @@
     1500
    ]
   ],
-  "last_seen": "2026-12-17",
+  "last_seen": "2026-12-21",
   "active": true
  },
  {
   "url": "https://www.ibizavende.com/en_GB/property/4591",
   "source": "Ibiza Vende",
   "title": "Flat in Cala Tarida with views of the sea and Es Vedrá",
-  "price": 1800,
+  "price": 1700,
   "annual_price": null,
   "bedrooms": 2,
   "location": "Cala Tarida",
@@ -48,10 +48,10 @@
   "status": "available",
   "operation": "rent",
   "image": "https://media.mobiliagestion.es/Portals/inmoibizavende/Images/4591/24217506.jpg",
-  "snippet": "90 796 231 | priscila@ibizavende.com | ref: | 4591 | sant josep de sa talaia | cala tarida | 1,800 | €/month | flat in cala tarida with views of the sea and es vedra | 2 | rooms | 2 | bathrooms | 1 | garage | 120 | m2 | annual rental. please contact us by email; we cannot assist",
+  "snippet": "90 796 231 | priscila@ibizavende.com | ref: | 4591 | sant josep de sa talaia | cala tarida | 1,700 | €/month | flat in cala tarida with views of the sea and es vedra | 2 | rooms | 1 | bathrooms | 1 | garage | 50 | m2 | annual rental. please contact us by email; we cannot assist y",
   "matches": true,
   "notes": [],
-  "score": 107,
+  "score": 108,
   "agency_web": "https://www.ibizavende.com",
   "id": "644ec0bda5de",
   "first_seen": "2026-11-15",
@@ -60,9 +60,13 @@
    [
     "2026-11-15",
     1800
+   ],
+   [
+    "2026-12-21",
+    1700
    ]
   ],
-  "last_seen": "2026-12-17",
+  "last_seen": "2026-12-21",
   "active": true
  },
  {
@@ -166,7 +170,7 @@
     2000
    ]
   ],
-  "last_seen": "2026-12-17",
+  "last_seen": "2026-12-21",
   "active": true
  },
  {
@@ -202,7 +206,7 @@
     1250
    ]
   ],
-  "last_seen": "2026-12-17",
+  "last_seen": "2026-12-21",
   "active": true
  },
  {
@@ -234,7 +238,7 @@
     1400
    ]
   ],
-  "last_seen": "2026-12-17",
+  "last_seen": "2026-12-21",
   "active": true
  },
  {
@@ -267,7 +271,7 @@
     1500
    ]
   ],
-  "last_seen": "2026-12-17",
+  "last_seen": "2026-12-21",
   "active": true
  },
  {
@@ -299,7 +303,7 @@
     1700
    ]
   ],
-  "last_seen": "2026-12-17",
+  "last_seen": "2026-12-21",
   "active": true
  },
  {
@@ -365,7 +369,7 @@
     1900
    ]
   ],
-  "last_seen": "2026-12-17",
+  "last_seen": "2026-12-21",
   "active": true
  },
  {
@@ -402,51 +406,14 @@
     1800
    ]
   ],
-  "last_seen": "2026-12-17",
-  "active": true
- },
- {
-  "url": "https://longtermrentalibiza.com/property/apartment-bou-beach/",
-  "source": "Long Term Rental Ibiza",
-  "title": "Apartment Bou Beach",
-  "price": 1800,
-  "annual_price": null,
-  "bedrooms": 1,
-  "location": "Cala de Bou",
-  "term": "mixed",
-  "term_keywords": [
-   "annual",
-   "year-round",
-   "long-term",
-   "winter"
-  ],
-  "status": "available",
-  "operation": "rent",
-  "image": "https://longtermrentalibiza.com/wp-content/uploads/2025/09/Longterm-Rental-Ibiza-Apartment-Bou-Beach-5.jpeg",
-  "snippet": "apartment bou beach | direct available | €1,800 per month | 1 | of | 8 | property id : | rh-60398-property | share | added to favorites | add to favorites | print | bedrooms | 1 | bathrooms | 1 | area | 80 | m2 | description | annual rental – port des torrent. bright and spaci",
-  "matches": true,
-  "notes": [
-   "⚠️ menciona anual y temporada: confirmar contrato"
-  ],
-  "score": 62,
-  "agency_web": "https://longtermrentalibiza.com",
-  "id": "79e4d834b8a7",
-  "first_seen": "2026-11-15",
-  "first_matched": "2026-11-15",
-  "price_history": [
-   [
-    "2026-11-15",
-    1800
-   ]
-  ],
-  "last_seen": "2026-12-17",
+  "last_seen": "2026-12-21",
   "active": true
  },
  {
   "url": "https://www.ibizavende.com/en_GB/property/1142",
   "source": "Ibiza Vende",
   "title": "Beautiful new apartment in Chueca, center of Madrid",
-  "price": 2000,
+  "price": 1950,
   "annual_price": null,
   "bedrooms": 1,
   "location": null,
@@ -455,7 +422,7 @@
   "status": "available",
   "operation": "rent",
   "image": "https://media.mobiliagestion.es/Portals/inmoibizavende/Images/1142/8133118.jpg",
-  "snippet": "544 081 | info@ibizavende.com | ref: | 1142 | madrid | chueca | 660,000 | € | 2,000 | €/month | beautiful new apartment in chueca, center of madrid | 1 | rooms | 1 | bathrooms | 0 | garage | 55 | m2 | no agencies, please. please contact us via email; we are unable to handle inqu",
+  "snippet": "544 081 | info@ibizavende.com | ref: | 1142 | madrid | chueca | 660,000 | € | 1,950 | €/month | beautiful new apartment in chueca, center of madrid | 1 | rooms | 1 | bathrooms | 0 | garage | 55 | m2 | no agencies, please. please contact us via email; we are unable to handle inqu",
   "matches": true,
   "notes": [
    "sección de alquiler anual de la inmobiliaria"
@@ -469,9 +436,13 @@
    [
     "2026-12-17",
     2000
+   ],
+   [
+    "2026-12-21",
+    1950
    ]
   ],
-  "last_seen": "2026-12-17",
+  "last_seen": "2026-12-21",
   "active": true
  }
 ]
