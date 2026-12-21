@@ -39,6 +39,8 @@ from .routes_search import MAX_SAVED_SEARCHES, safe_next
 
 router = APIRouter()
 MAX_ACTIVE_SEARCHES = 3      # búsquedas de inmobiliarias en cola a la vez
+ZONE_PAGE_SIZE = 40          # pisos por página en la lista de una comunidad o provincia
+ACTIVE_STATUS = ("queued", "running")
 NATIONAL_SEARCH_NAME = "Toda España a mi medida"
 RENT_SHARE_OF_INCOME = 0.35     # alquiler razonable: hasta un 35 % de los ingresos netos
 PROGRAM_STATES = {"saved": "saved", "hidden": "hidden", "none": ""}
@@ -167,12 +169,83 @@ def towns(request: Request, user: User = Depends(require_user), db: Session = De
     active = [town_search.TownRow(t, listing_counts.get(code, 0), program_counts.get(code, 0))
               for code in set(listing_counts) | set(program_counts) if (t := territory.get(code))]
     active.sort(key=lambda r: (-r.offers, r.town.name))
+    areas = town_search.zone_areas(query)
     return render(request, "municipios.html", user=user, query=query, rows=shown, total=len(rows), page=page,
+                  zone=town_search.zone_label(query), zone_listings=sum(r.listings for r in rows), zone_areas=len(areas),
+                  zone_search=_zone_status(db, areas) if user.is_admin and areas else None,
                   pages=pages, chips=town_search.summary(query), sorts=town_search.SORTS,
                   province_options=town_search.province_options(), highlights=active[:18],
                   regions=town_search.regions_with_activity(active), urlencode=urlencode,
                   saved_towns={s.town_code for s in user.saved_towns},
                   back=request.url.path + (f"?{request.url.query}" if request.url.query else ""))
+
+
+def _zone_status(db: Session, areas: list[str]) -> dict | None:
+    """Resumen de la última búsqueda de inmobiliarias de cada zona (las de toda la zona, sin ciudad)."""
+    latest: dict[str, TownSearch] = {}
+    for search in db.scalars(select(TownSearch).where(TownSearch.town == "", TownSearch.area.in_(areas))
+                             .order_by(TownSearch.id.desc())):
+        latest.setdefault(search.area, search)
+    if not latest:
+        return None
+    done = [s for s in latest.values() if s.status == "done"]
+    return {"busy": sum(s.status in ACTIVE_STATUS for s in latest.values()), "done": len(done),
+            "failed": sum(s.status == "failed" for s in latest.values()),
+            "suggested": sum(s.suggested for s in done), "analysed": sum(s.analysed for s in done),
+            "viable": sum(s.viable for s in done),
+            "last": max((s.finished_at for s in done if s.finished_at), default=None)}
+
+
+@router.get("/municipios/pisos")
+def zone_listings(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """Todos los pisos de los municipios que cumplen los filtros del buscador, del más barato al más caro."""
+    query = town_search.read(request.query_params)
+    if not query.searched or query.text_too_short:
+        return RedirectResponse("/municipios", status_code=303)
+    codes = {row.town.code for row in town_search.find(replace(query, with_offers=False), {}, {})}
+    found = [listing for listing in db.scalars(
+        select(Listing).options(joinedload(Listing.agency), defer(Listing.text))
+        .where(visible_listing(), Listing.municipality.is_not(None))
+        .order_by(Listing.price.is_(None), Listing.price, Listing.id)) if listing.municipality in codes]
+    pages = max(1, -(-len(found) // ZONE_PAGE_SIZE))
+    page = min(query.page, pages)
+    shown = found[(page - 1) * ZONE_PAGE_SIZE:page * ZONE_PAGE_SIZE]
+    return render(request, "municipios_pisos.html", user=user, query=query, total=len(found), page=page, pages=pages,
+                  listings=[(listing, territory.get(listing.municipality)) for listing in shown],
+                  towns_with=len({listing.municipality for listing in found}), towns_total=len(codes),
+                  zone=town_search.zone_label(query), filters=[text for text, _params in town_search.summary(query)],
+                  urlencode=urlencode)
+
+
+@router.post("/municipios/buscar-inmobiliarias", dependencies=[Depends(verify_csrf)])
+async def search_zone_agencies(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """Busca webs de inmobiliarias en toda la provincia o comunidad filtrada: una búsqueda por zona."""
+    form = await request.form()
+    query = town_search.read({key: str(value) for key, value in form.items()})
+    back = RedirectResponse(f"/municipios?{urlencode(query.params(page=1))}", status_code=303)
+    areas = town_search.zone_areas(query)
+    if not areas:
+        flash(request, "Elige una comunidad o una provincia para buscar inmobiliarias en toda la zona.", "error")
+        return back
+    if request.app.state.llm is None:
+        flash(request, "La búsqueda necesita el modelo de IA local, que no está configurado.", "error")
+        return back
+    busy = {s.area for s in db.scalars(select(TownSearch).where(
+        TownSearch.town == "", TownSearch.status.in_(ACTIVE_STATUS)))}
+    searches = [TownSearch(area=area, town="") for area in areas if area not in busy]
+    zone = town_search.zone_label(query)
+    if not searches:
+        flash(request, f"Ya se está buscando en {zone}; espera a que termine.", "error")
+        return back
+    db.add_all(searches)
+    db.commit()  # antes de encolar: el worker las lee desde otra sesión
+    for search in searches:
+        request.app.state.worker.request_town_discovery(search.id)
+    audit(db, request, admin.id, "busqueda_zona", f"{zone}: {', '.join(s.area for s in searches)}")
+    count = len(searches)
+    flash(request, f"Buscando inmobiliarias en {zone} ({count} {'zona' if count == 1 else 'zonas'}). Tarda unos minutos "
+                   "por zona; las que se puedan rastrear quedarán pendientes de tu revisión.")
+    return back
 
 
 @router.get("/municipios/{code}")
@@ -207,7 +280,7 @@ def search_agencies(code: str, request: Request, admin: User = Depends(require_a
     if town.code not in nearby.coordinates():
         flash(request, "No tengo las coordenadas de este municipio para buscar alrededor.", "error")
         return back
-    active = db.scalars(select(TownSearch).where(TownSearch.status.in_(("queued", "running")))).all()
+    active = db.scalars(select(TownSearch).where(TownSearch.status.in_(ACTIVE_STATUS))).all()
     if any(s.town_code == town.code for s in active):
         flash(request, f"Ya se está buscando alrededor de {town.name}; espera a que termine.", "error")
         return back

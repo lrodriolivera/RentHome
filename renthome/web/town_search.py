@@ -143,6 +143,20 @@ def summary(query: TownQuery) -> list[tuple[str, dict[str, str]]]:
     return chips
 
 
+def zone_areas(query: TownQuery) -> list[str]:
+    """Zonas de búsqueda que cubren la provincia o la comunidad filtrada (vacío sin ninguna de las dos)."""
+    if query.province:
+        return [area for area in territory.area_options() if territory.province_of_area(area) == query.province]
+    return territory.region_areas(query.region) if query.region else []
+
+
+def zone_label(query: TownQuery) -> str:
+    """«Teruel», «Aragón» o «tu selección» si solo hay filtros de nombre o tamaño."""
+    if query.province:
+        return province_label(query.province)
+    return catalog.REGIONS[query.region] if query.region else "tu selección"
+
+
 def province_label(code: str) -> str:
     return "Barcelona" if code == "08" else territory.PROVINCES[code][1]
 

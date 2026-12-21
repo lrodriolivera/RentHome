@@ -53,6 +53,13 @@ Los pisos salen solo de las webs de inmobiliarias que sigue la plataforma, así 
 - **Pisos cerca.** La ficha enseña los anuncios de otros municipios a menos de 25 km (50 km si no hay ninguno), con la distancia entre centros de municipio (`nearby.around_town`). En la lista de municipios, los que no tienen anuncios propios muestran «n pisos cerca» (`nearby.counts_around`).
 - **Buscar inmobiliarias alrededor** (solo administrador). El botón de la ficha encola una búsqueda (`POST /municipios/{código}/buscar-inmobiliarias`, tabla `town_searches` con `town_code`) que usa las coordenadas del municipio: OpenStreetMap y Geoapify en 25 km a la redonda (50 km si no aparece ninguna), sin geocodificar el nombre. Analiza hasta 10 webs nuevas cada vez y deja las que se pueden rastrear en «Candidatas», pendientes de aprobación. Como mucho hay 3 búsquedas en cola.
 
+### Toda una comunidad o provincia de una vez
+
+En «Municipios», con cualquier filtro activo (comunidad, provincia, tamaño o nombre), la lista de resultados lleva dos acciones sobre toda la zona filtrada:
+
+- **«Ver los pisos de …»** (`/municipios/pisos`, con los mismos parámetros que el buscador): todos los anuncios visibles de los municipios que cumplen los filtros, del más barato al más caro, con enlace a la ficha de cada municipio.
+- **«Buscar inmobiliarias en …»** (solo administrador; `POST /municipios/buscar-inmobiliarias`): encola una búsqueda por cada zona de la provincia o comunidad elegida (`TownSearch` con `town` vacío), sin tener que entrar pueblo por pueblo. Cada zona analiza hasta 10 webs nuevas y lo viable queda en «Candidatas». Necesita comunidad o provincia; el filtro de tamaño no cambia esta búsqueda. No duplica una zona que ya esté en marcha, y la lista muestra el avance y el resultado sumado.
+
 ### Enlace «Volver»
 
 Todas las páginas que no son una sección del menú llevan arriba un enlace «Volver» (en `base.html`). Sin JavaScript lleva a la sección (`/municipios`, `/pisos`…). Con JavaScript, `app.js` guarda en `sessionStorage` el recorrido de la pestaña y lo apunta a la página anterior con sus filtros; guardar o enviar un formulario en la misma página no cuenta como página nueva. Es necesario en la app instalada en el móvil, que no tiene botón de atrás del navegador.

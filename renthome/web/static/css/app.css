@@ -594,3 +594,9 @@ section[id] { scroll-margin-top: 5rem; }
 .badge.soft { background: transparent; box-shadow: inset 0 0 0 1px currentColor; color: var(--ink-soft); font-weight: 600; }
 h2 .count { font-size: var(--text-sm); font-weight: 650; color: var(--ink-soft); margin-left: 0.25rem; }
 .agency-search form { margin: 0; }
+
+/* Lista de municipios: acciones sobre toda la zona filtrada */
+.zone-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.zone-actions form { margin: 0; }
+.zone-actions .count { font-weight: 650; opacity: 0.8; margin-left: 0.35rem; }
+.zone-listings li { display: flex; flex-direction: column; gap: 0.1rem; padding-bottom: 0.45rem; border-bottom: 1px solid var(--sunken); }

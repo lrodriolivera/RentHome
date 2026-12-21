@@ -20,7 +20,7 @@
 <section class="stack">
   <h2>Búsquedas por ciudad</h2>
   <div class="table-wrap"><table><thead><tr><th>Ciudad</th><th>Zona</th><th>Estado</th><th>Encontradas</th><th>Analizadas</th><th>Viables</th><th>Fecha</th></tr></thead><tbody>
-    {% for s in town_searches %}<tr><td>{{ s.town }}</td><td>{{ catalog.AREAS.get(s.area, s.area) }}</td>
+    {% for s in town_searches %}<tr><td>{{ s.town or "Toda la zona" }}</td><td>{{ catalog.AREAS.get(s.area, s.area) }}</td>
       <td>{% if s.status == "queued" %}<span class="tag">en cola</span>{% elif s.status == "running" %}<span class="tag new">buscando…</span>{% elif s.status == "done" %}<span class="tag ok">terminada</span>{% else %}<span class="tag" title="{{ s.error }}">falló</span> <span class="muted small">{{ s.error }}</span>{% endif %}</td>
       <td class="num">{% if s.status == "done" %}{{ s.suggested }}{% if s.sources %}<br><span class="muted small">{{ s.sources }}</span>{% endif %}{% else %}—{% endif %}</td><td class="num">{{ s.analysed if s.status == "done" else "—" }}</td>
       <td class="num">{% if s.status == "done" %}<strong>{{ s.viable }}</strong>{% else %}—{% endif %}</td><td class="num">{{ s.requested_at|datetime }}</td></tr>{% endfor %}

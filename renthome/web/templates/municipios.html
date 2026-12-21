@@ -1,8 +1,9 @@
 {% extends "base.html" %}
-{% from "_macros.html" import flashes with context %}
+{% from "_macros.html" import csrf, flashes with context %}
 {% from "_towns.html" import town_list with context %}
 {% from "_macros.html" import pin %}
 {% block title %}Municipios{% endblock %}
+{% block head %}{% if zone_search and zone_search.busy %}<meta http-equiv="refresh" content="20">{% endif %}{% endblock %}
 
 
 {% block content %}
@@ -52,6 +53,26 @@
       {% if chips|length > 1 %}<a class="linklike small" href="/municipios">Quitar todos</a>{% endif %}
     </div>{% endif %}
   </div>
+  <div class="zone-actions">
+    <a class="btn" href="/municipios/pisos?{{ urlencode(query.params(page=1)) }}">Ver los pisos de {{ zone }} <span class="count">{{ zone_listings|thousands }}</span></a>
+    {% if user.is_admin and zone_areas and not (zone_search and zone_search.busy) %}
+    <form method="post" action="/municipios/buscar-inmobiliarias">{{ csrf() }}
+      {% for key, value in query.params(page=1).items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      <button class="btn btn-ghost" type="submit">Buscar inmobiliarias en {{ zone }}</button></form>
+    {% endif %}
+  </div>
+  {% if user.is_admin and zone_areas %}
+  <p class="small muted">«Buscar inmobiliarias» recorre {{ "la provincia" if zone_areas == 1 else "las %d zonas de %s"|format(zone_areas, zone) }} en OpenStreetMap, Geoapify y Google Maps, analiza hasta 10 webs nuevas por zona y te deja las que se pueden rastrear en «Candidatas». El filtro de tamaño no cambia esta búsqueda.</p>
+  {% endif %}
+  {% if zone_search %}
+  <p class="notice{% if zone_search.failed and not zone_search.busy and not zone_search.done %} error{% endif %}" role="status">
+    {% if zone_search.busy %}Buscando inmobiliarias en {{ zone }}: {{ "queda 1 zona" if zone_search.busy == 1 else "quedan %d zonas"|format(zone_search.busy) }}. Esta página se actualiza sola.
+    {% elif zone_search.done %}Última búsqueda en {{ zone }}{% if zone_search.last %} ({{ zone_search.last.strftime("%d/%m/%Y") }}){% endif %}: {{ zone_search.suggested }} webs encontradas, {{ zone_search.analysed }} nuevas analizadas, {{ zone_search.viable }} se pueden rastrear.
+      {% if zone_search.viable %}<a href="/admin/candidatas">Revisar las candidatas</a>{% endif %}
+    {% else %}La última búsqueda en {{ zone }} falló.{% endif %}
+    {% if zone_search.failed and (zone_search.busy or zone_search.done) %}<span class="muted small">{{ zone_search.failed }} {{ "zona falló" if zone_search.failed == 1 else "zonas fallaron" }}.</span>{% endif %}
+  </p>
+  {% endif %}
   {% if rows %}
     {{ town_list(rows) }}
     {% if pages > 1 %}

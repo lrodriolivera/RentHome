@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Pisos en {{ zone }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow"><a href="/municipios?{{ urlencode(query.params(page=1)) }}">Municipios</a>{% for text in filters %} · {{ text }}{% endfor %}</p>
+  <h1>Pisos en {{ zone }}</h1>
+  <p>{% if total %}<span class="num">{{ total|thousands }}</span> {{ "piso en alquiler" if total == 1 else "pisos en alquiler" }} en {{ towns_with|thousands }} de los {{ towns_total|thousands }} municipios que cumplen tus filtros, del más barato al más caro.{% else %}Ninguno de los {{ towns_total|thousands }} municipios que cumplen tus filtros tiene pisos en alquiler ahora mismo.{% endif %}</p>
+</header>
+
+{% if listings %}
+<ul class="plain zone-listings">{% for l, town in listings %}
+  <li><a href="/pisos/{{ l.id }}/contactar">{{ l.title }}</a>
+    <span class="small">{{ l.price|money if l.price else "precio a consultar" }}{% if l.bedrooms is not none %} · {{ l.bedrooms }} hab.{% endif %} · {{ l.agency.name }}{% if town %} · <a href="/municipios/{{ town.code }}">{{ town.name }}</a>{% endif %}</span></li>{% endfor %}
+</ul>
+{% if pages > 1 %}
+<nav class="pager" aria-label="Páginas">
+  {% if page > 1 %}<a class="btn btn-ghost btn-sm" href="/municipios/pisos?{{ urlencode(query.params(page=page - 1)) }}" rel="prev">← Anterior</a>{% else %}<span></span>{% endif %}
+  <span class="small muted">Página {{ page }} de {{ pages }}</span>
+  {% if page < pages %}<a class="btn btn-ghost btn-sm" href="/municipios/pisos?{{ urlencode(query.params(page=page + 1)) }}" rel="next">Siguiente →</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<div class="empty">
+  <p>Los pisos salen de las webs de las inmobiliarias locales que sigue la plataforma, y en esta zona todavía no hay anuncios.</p>
+  <p class="small"><a href="/municipios?{{ urlencode(query.params(page=1)) }}">Volver a los municipios</a>{% if user.is_admin %}, donde puedes buscar inmobiliarias en toda la zona{% endif %}.</p>
+</div>
+{% endif %}
+<p class="muted small">Solo aparecen los anuncios cuyo municipio se ha podido identificar.</p>
+{% endblock %}

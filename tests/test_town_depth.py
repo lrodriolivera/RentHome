@@ -216,3 +216,98 @@ def test_finder_widens_the_radius_when_nothing_is_near():
     sources = Sources()
     found = AgencyFinder(sources).find("teruel", "Allepuz", (40.49, -0.73))
     assert len(sources.queries) == 2 and found.sites == ["https://www.inmoteruel.es"] and "ampliado a 50 km" in found.notes
+
+
+# ---------- toda la comunidad o provincia de una vez ----------
+
+HUESCA = "22125"
+
+
+def test_zone_page_lists_every_listing_of_the_filtered_towns(app):
+    add_user(app, "a@example.org")
+    client = login(app, "a@example.org")
+    agency = add_agency(app, areas="teruel")
+    add_listing(app, agency, "caro", title="Piso caro en Teruel", area="teruel", municipality=TERUEL, price=700)
+    add_listing(app, agency, "barato", title="Casa en Allepuz", area="teruel", municipality=ALLEPUZ, price=300)
+    add_listing(app, agency, "fuera", title="Piso en Eivissa", municipality=EIVISSA)
+
+    towns = client.get("/municipios?comunidad=aragon").text
+    assert 'href="/municipios/pisos?comunidad=aragon"' in towns and "Ver los pisos de Aragón" in towns
+    assert "Buscar inmobiliarias en Aragón" not in towns          # eso es solo del administrador
+
+    page = client.get("/municipios/pisos?comunidad=aragon").text
+    assert "Pisos en Aragón" in page and "Piso en Eivissa" not in page
+    assert page.index("Casa en Allepuz") < page.index("Piso caro en Teruel")       # del más barato al más caro
+    assert f'href="/municipios/{ALLEPUZ}"' in page and 'data-back' in page
+
+    small = client.get("/municipios/pisos?provincia=44&habitantes=1000").text       # respeta el filtro de tamaño
+    assert "Casa en Allepuz" in small and "Piso caro en Teruel" not in small
+    empty = client.get("/municipios/pisos?provincia=22").text
+    assert "todavía no hay anuncios" in empty
+    assert client.get("/municipios/pisos", follow_redirects=False).headers["location"] == "/municipios"
+
+
+def launch_zone(client, **filters):
+    return client.post("/municipios/buscar-inmobiliarias",
+                       data={"csrf_token": csrf(client, "/municipios"), **filters}, follow_redirects=False)
+
+
+def test_admin_searches_agencies_in_the_whole_region(app):
+    client = admin_client(app)
+    assert "Buscar inmobiliarias en Aragón" in client.get("/municipios?comunidad=aragon").text
+    response = launch_zone(client, comunidad="aragon", habitantes="1000")
+    assert response.status_code == 303 and response.headers["location"] == "/municipios?comunidad=aragon&habitantes=1000"
+    with db_session(app) as db:
+        searches = db.scalars(select(TownSearch).order_by(TownSearch.id)).all()
+        assert sorted(s.area for s in searches) == ["huesca", "teruel", "zaragoza"]
+        assert all((s.town, s.town_code, s.status) == ("", None, "queued") for s in searches)
+    assert app.state.worker.towns == [s.id for s in searches]
+    page = client.get("/municipios?comunidad=aragon").text
+    assert "quedan 3 zonas" in page and 'http-equiv="refresh"' in page and "Buscar inmobiliarias en Aragón</button>" not in page
+
+    launch_zone(client, provincia="44")                # Teruel ya está en marcha: no se duplica
+    with db_session(app) as db:
+        assert db.query(TownSearch).count() == 3
+        for search in db.scalars(select(TownSearch)):
+            search.status, search.suggested, search.analysed, search.viable = "done", 5, 4, 1
+        db.commit()
+    page = client.get("/municipios?comunidad=aragon").text
+    assert "15 webs encontradas, 12 nuevas analizadas, 3 se pueden rastrear" in page
+    assert 'href="/admin/candidatas"' in page and "Buscar inmobiliarias en Aragón" in page
+    assert "5 webs encontradas, 4 nuevas analizadas, 1 se pueden rastrear" in client.get("/municipios?provincia=44").text
+    assert "Toda la zona" in client.get("/admin/candidatas").text
+
+
+def test_zone_search_needs_a_zone_an_admin_and_the_ai(app):
+    add_user(app, "a@example.org")
+    assert launch_zone(login(app, "a@example.org"), comunidad="aragon").status_code == 404
+    client = admin_client(app)
+    assert client.post("/municipios/buscar-inmobiliarias", data={"comunidad": "aragon"},
+                       follow_redirects=False).status_code == 403
+    launch_zone(client, habitantes="1000")             # sin comunidad ni provincia no hay zona que recorrer
+    assert "Elige una comunidad o una provincia" in client.get("/municipios").text
+    app.state.llm = None
+    launch_zone(client, comunidad="aragon")
+    with db_session(app) as db:
+        assert db.query(TownSearch).count() == 0
+
+
+def test_worker_searches_the_whole_zone_when_there_is_no_town(app, monkeypatch):
+    seen = {}
+
+    def fake_run_town(factory, llm, fetcher, area, town, finder, **around):
+        seen.update(area=area, town=town, around=around)
+        return discovery.TownResult(suggested=4, analysed=3, viable=1, sources="OpenStreetMap: 1 · web: 3")
+
+    monkeypatch.setattr(discovery, "run_town", fake_run_town)
+    with db_session(app) as db:
+        search = TownSearch(area="teruel", town="")
+        db.add(search)
+        db.commit()
+        search_id = search.id
+    worker = app.state.worker
+    worker.llm = FakeLLM()
+    worker._discover_town(search_id, fetcher=None)
+    assert seen == {"area": "teruel", "town": "", "around": {}}
+    with db_session(app) as db:
+        assert (db.get(TownSearch, search_id).status, db.get(TownSearch, search_id).viable) == ("done", 1)
