@@ -600,3 +600,8 @@ h2 .count { font-size: var(--text-sm); font-weight: 650; color: var(--ink-soft);
 .zone-actions form { margin: 0; }
 .zone-actions .count { font-weight: 650; opacity: 0.8; margin-left: 0.35rem; }
 .zone-listings li { display: flex; flex-direction: column; gap: 0.1rem; padding-bottom: 0.45rem; border-bottom: 1px solid var(--sunken); }
+
+/* Cobertura de internet del municipio */
+.badge.net { background: var(--ink); color: var(--paper); }
+.badge.weak { background: var(--warn-wash); color: var(--warn); }
+.town-coverage { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.6rem 0 0; }

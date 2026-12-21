@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, defer, joinedload
 
-from . import catalog, contact, forms, nearby, programs, territory, town_search
+from . import catalog, contact, coverage, forms, nearby, programs, territory, town_search
 from .agency_finder import AROUND_RADIUS_M
 from .config import Settings
 from .deps import (
@@ -154,7 +154,7 @@ def municipality_lookup(q: str = "", user: User = Depends(require_user)) -> list
 
 @router.get("/municipios")
 def towns(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
-    query = town_search.read(request.query_params)
+    query = town_search.read(request.query_params, _wants_mobile(user))
     exact = territory.resolve(query.text) if "(" in query.text else None
     if exact is not None:                  # elegido en el autocompletado: directo a su ficha
         return RedirectResponse(f"/municipios/{exact.code}", status_code=303)
@@ -180,6 +180,11 @@ def towns(request: Request, user: User = Depends(require_user), db: Session = De
                   back=request.url.path + (f"?{request.url.query}" if request.url.query else ""))
 
 
+def _wants_mobile(user: User) -> bool:
+    """Quien exige 4G o 5G en su búsqueda ve el buscador de municipios ya filtrado."""
+    return bool(getattr(user.preference, "needs_mobile", False))
+
+
 def _zone_status(db: Session, areas: list[str]) -> dict | None:
     """Resumen de la última búsqueda de inmobiliarias de cada zona (las de toda la zona, sin ciudad)."""
     latest: dict[str, TownSearch] = {}
@@ -199,7 +204,7 @@ def _zone_status(db: Session, areas: list[str]) -> dict | None:
 @router.get("/municipios/pisos")
 def zone_listings(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     """Todos los pisos de los municipios que cumplen los filtros del buscador, del más barato al más caro."""
-    query = town_search.read(request.query_params)
+    query = town_search.read(request.query_params, _wants_mobile(user))
     if not query.searched or query.text_too_short:
         return RedirectResponse("/municipios", status_code=303)
     codes = {row.town.code for row in town_search.find(replace(query, with_offers=False), {}, {})}
@@ -221,7 +226,7 @@ def zone_listings(request: Request, user: User = Depends(require_user), db: Sess
 async def search_zone_agencies(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     """Busca webs de inmobiliarias en toda la provincia o comunidad filtrada: una búsqueda por zona."""
     form = await request.form()
-    query = town_search.read({key: str(value) for key, value in form.items()})
+    query = town_search.read({key: str(value) for key, value in form.items()}, _wants_mobile(admin))
     back = RedirectResponse(f"/municipios?{urlencode(query.params(page=1))}", status_code=303)
     areas = town_search.zone_areas(query)
     if not areas:
@@ -262,7 +267,8 @@ def town_page(code: str, request: Request, user: User = Depends(require_user), d
     return render(request, "municipio.html", user=user, town=town, region=catalog.REGIONS.get(town.region, ""),
                   programs=rows, listings=_town_listings(db, town), agencies=agencies, back=f"/municipios/{code}",
                   is_saved=any(s.town_code == town.code for s in user.saved_towns),
-                  around=nearby.around_town(db, town), agency_search=search,
+                  around=nearby.around_town(db, town), agency_search=search, coverage=coverage.get(town.code),
+                  coverage_date=coverage.DATA_DATE, needs_mobile=_wants_mobile(user),
                   search_busy=bool(search and search.status in ("queued", "running")),
                   search_radius_km=AROUND_RADIUS_M // 1000)
 
@@ -345,6 +351,7 @@ def national_criteria(user: User) -> dict:
         "needs_pets_allowed": bool(profile and profile.has_pets), "needs_parking": False, "needs_elevator": False,
         "wants_terrace": False, "wanted_services": "educacion" if profile and profile.children else None,
         "services_required": False, "max_population": None,
+        "needs_mobile": getattr(pref, "needs_mobile", None),
     }
 
 

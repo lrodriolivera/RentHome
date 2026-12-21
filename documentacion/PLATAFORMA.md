@@ -60,6 +60,16 @@ En «Municipios», con cualquier filtro activo (comunidad, provincia, tamaño o 
 - **«Ver los pisos de …»** (`/municipios/pisos`, con los mismos parámetros que el buscador): todos los anuncios visibles de los municipios que cumplen los filtros, del más barato al más caro, con enlace a la ficha de cada municipio.
 - **«Buscar inmobiliarias en …»** (solo administrador; `POST /municipios/buscar-inmobiliarias`): encola una búsqueda por cada zona de la provincia o comunidad elegida (`TownSearch` con `town` vacío), sin tener que entrar pueblo por pueblo. Cada zona analiza hasta 10 webs nuevas y lo viable queda en «Candidatas». Necesita comunidad o provincia; el filtro de tamaño no cambia esta búsqueda. No duplica una zona que ya esté en marcha, y la lista muestra el avance y el resultado sumado.
 
+### Cobertura 4G y 5G (teletrabajo)
+
+Cada municipio lleva el porcentaje de hogares con 4G, 5G y fibra (`renthome/web/data/municipios_cobertura.csv`, módulo `coverage.py`). El dato sale del Informe de Cobertura de Banda Ancha de la Secretaría de Estado de Telecomunicaciones, fichero «Cobertura Banda Ancha España 2021-2025», hoja «Municipio_%hogar», columnas de junio de 2025. Un municipio «tiene 4G o 5G» si al menos el 90 % de sus hogares tiene una de las dos (`coverage.MIN_MOBILE`); lo cumplen 7.794 de 8.132.
+
+- **Ficha y lista de municipios**: muestran la cobertura; en la lista, «5G», «4G» o «poca cobertura».
+- **Filtro «Solo con 4G o 5G»** en Municipios (`cobertura=1`), que también aplica a «Ver los pisos de …».
+- **Imprescindible «4G o 5G en el municipio»** en «Mi búsqueda» y en las búsquedas guardadas (`needs_mobile`): oculta los pisos de municipios que no llegan al mínimo, marca como «no encaja» las oportunidades de esos municipios y deja el filtro de Municipios puesto por defecto (se puede quitar con `cobertura=0`). Los anuncios sin municipio identificado no se ocultan: salen con «cobertura 4G/5G sin confirmar».
+
+Es un dato del municipio entero, no de cada casa. Para actualizarlo hay que volver a extraer el CSV del fichero del Ministerio cuando publique el informe siguiente. «Cerca de mí» no aplica este filtro.
+
 ### Enlace «Volver»
 
 Todas las páginas que no son una sección del menú llevan arriba un enlace «Volver» (en `base.html`). Sin JavaScript lleva a la sección (`/municipios`, `/pisos`…). Con JavaScript, `app.js` guarda en `sessionStorage` el recorrido de la pestaña y lo apunta a la página anterior con sus filtros; guardar o enviar un formulario en la misma página no cuenta como página nueva. Es necesario en la app instalada en el móvil, que no tiene botón de atrás del navegador.

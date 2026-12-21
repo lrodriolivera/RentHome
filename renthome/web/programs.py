@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from ..parse import norm
 from . import catalog, territory
-from .criteria import is_national, municipality_codes, search_areas
+from .criteria import is_national, mobile_fails, municipality_codes, search_areas
 from .models import Program, User, UserProgram, utcnow
 
 log = logging.getLogger("renthome.programs")
@@ -150,6 +150,9 @@ def checks(program: Program, user: User, town: territory.Municipality | None,
         good.append("admite recién llegados")
     if program.max_population and town is not None and town.population > program.max_population:
         ok = False
+    if mobile_fails(user.preference, town):
+        ok = False
+        warnings.append("sin 4G ni 5G en casi todo el municipio")
     return ok, tuple(good), tuple(warnings)
 
 

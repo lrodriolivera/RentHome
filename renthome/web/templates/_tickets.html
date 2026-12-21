@@ -18,6 +18,7 @@
         {% if m.town %}<a class="tag" href="/municipios/{{ m.town.code }}">{{ m.town.name }}{% if m.town.population < 20000 %} · {{ m.town.population|thousands }} hab.{% endif %}</a>
         {% else %}<span class="tag">{{ l.place or catalog.AREAS.get(l.area, l.area) }}</span>{% endif %}
         {% if m.town_unknown %}<span class="tag" title="No se ha podido identificar el municipio del anuncio">tamaño del pueblo sin confirmar</span>{% endif %}
+        {% if m.coverage_unknown %}<span class="tag" title="No se ha podido identificar el municipio del anuncio">cobertura 4G/5G sin confirmar</span>{% endif %}
         {% for h in m.highlights %}<span class="tag ok">{{ h }}</span>{% endfor %}
         {% if l.term != "long" %}<span class="tag warn">confirmar que es anual</span>{% endif %}
         {% if m.services_unknown %}<span class="tag" title="La zona de este piso aún no se ha analizado">servicios por comprobar</span>{% endif %}

@@ -126,6 +126,7 @@ class CriteriaColumns:
     all_spain: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     municipalities: Mapped[str | None] = mapped_column(String(400), nullable=True)  # códigos INE separados por coma
     max_population: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    needs_mobile: Mapped[bool | None] = mapped_column(Boolean, nullable=True)       # solo municipios con 4G o 5G
 
 
 class SearchPreference(CriteriaColumns, Base):

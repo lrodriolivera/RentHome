@@ -59,6 +59,7 @@
           <label class="check"><input type="checkbox" name="needs_parking" value="1"{% if values.needs_parking %} checked{% endif %}><span>Parking</span></label>
           <label class="check"><input type="checkbox" name="needs_elevator" value="1"{% if values.needs_elevator %} checked{% endif %}><span>Ascensor</span></label>
           <label class="check"><input type="checkbox" name="wants_terrace" value="1"{% if values.wants_terrace %} checked{% endif %}><span>Terraza o balcón</span></label>
+          <label class="check"><input type="checkbox" name="needs_mobile" value="1"{% if values.needs_mobile %} checked{% endif %}><span>4G o 5G en el municipio (teletrabajo)</span></label>
         </div></div>
 {% if show_profile_fields %}      <div class="field wide"><label for="notes">Algo más que debamos saber</label>
         <textarea id="notes" name="notes" maxlength="1000" placeholder="Trabajo desde casa y necesito luz natural; no quiero planta baja…">{{ values.notes }}</textarea></div>

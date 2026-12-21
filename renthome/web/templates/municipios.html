@@ -39,6 +39,8 @@
     <div class="field"><label for="m-orden">Ordenar</label>
       <select id="m-orden" name="orden">{% for k, v in sorts.items() %}<option value="{{ k }}"{% if query.sort == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
     <label class="check finder-toggle"><input type="checkbox" name="con_oferta" value="1"{% if query.with_offers %} checked{% endif %}><span>Solo con pisos u oportunidades</span></label>
+    {% if query.mobile_default %}<input type="hidden" name="cobertura" value="0">{% endif %}
+    <label class="check finder-toggle"><input type="checkbox" name="cobertura" value="1"{% if query.mobile %} checked{% endif %}><span>Solo con 4G o 5G</span></label>
   </div>
 </form>
 
@@ -104,5 +106,6 @@
   {% else %}<p class="empty">Todavía no hay anuncios ni ofertas con municipio identificado.</p>{% endif %}
 </section>
 {% endif %}
+<p class="muted small">Cobertura: municipios donde al menos el 90 % de los hogares tiene 4G o 5G, según el Informe de Cobertura de Banda Ancha del Ministerio (junio de 2025). Es un dato del municipio entero: compruébalo en la casa concreta antes de decidir.</p>
 <p class="muted small">Población: padrón municipal del INE a 1 de enero de 2026. Aldea: menos de 500 habitantes; pueblo: menos de 5.000; villa: menos de 20.000.</p>
 {% endblock %}

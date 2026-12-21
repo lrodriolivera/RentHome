@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from . import catalog, territory
+from . import catalog, coverage, territory
 
 PAGE_SIZE = 40
 SORTS: dict[str, str] = {
@@ -30,10 +30,14 @@ class TownQuery:
     with_offers: bool = False
     sort: str = DEFAULT_SORT
     page: int = 1
+    mobile: bool = False            # solo municipios con 4G o 5G
+    mobile_default: bool = False    # la persona lo exige en su búsqueda: va marcado si no dice otra cosa
+    mobile_asked: bool = False      # lo ha marcado en este buscador (no viene solo de su búsqueda)
 
     @property
     def searched(self) -> bool:
-        return bool(self.region or self.province or self.text or self.max_population or self.with_offers)
+        return bool(self.region or self.province or self.text or self.max_population or self.with_offers
+                    or self.mobile_asked)
 
     @property
     def text_too_short(self) -> bool:
@@ -51,6 +55,8 @@ class TownQuery:
         query = replace(self, **changes)
         values = {"q": query.text, "comunidad": query.region, "provincia": query.province,
                   "habitantes": str(query.max_population or ""), "con_oferta": "1" if query.with_offers else "",
+                  "cobertura": "1" if query.mobile and (query.mobile_asked or not query.mobile_default)
+                  else ("0" if query.mobile_default and not query.mobile else ""),
                   "orden": query.sort if query.sort != DEFAULT_SORT else "",
                   "pagina": str(query.page) if query.page > 1 else ""}
         return {key: value for key, value in values.items() if value}
@@ -60,7 +66,9 @@ def _clean(params: Mapping[str, str], name: str, limit: int) -> str:
     return " ".join(str(params.get(name) or "").split())[:limit]
 
 
-def read(params: Mapping[str, str]) -> TownQuery:
+def read(params: Mapping[str, str], mobile_default: bool = False) -> TownQuery:
+    """`mobile_default`: la persona exige 4G o 5G; el filtro va puesto salvo que lo quite (cobertura=0)."""
+    asked = _clean(params, "cobertura", 1)
     region, province = _clean(params, "comunidad", 40), _clean(params, "provincia", 4)
     region = region if region in catalog.REGIONS else ""
     province = province if province in territory.PROVINCES else ""
@@ -73,6 +81,8 @@ def read(params: Mapping[str, str]) -> TownQuery:
         region=region, province=province, text=_clean(params, "q", 80),
         max_population=int(limit) if limit and limit in catalog.POPULATION_LIMITS else None,
         with_offers=params.get("con_oferta") == "1",
+        mobile=asked == "1" or (mobile_default and asked != "0"), mobile_default=mobile_default,
+        mobile_asked=asked == "1",
         sort=sort if sort in SORTS else DEFAULT_SORT,
         page=max(1, int(page)) if page.isdigit() else 1,
     )
@@ -84,6 +94,10 @@ class TownRow:
     listings: int
     programs: int
     nearby: int = 0       # pisos en otros municipios a menos de 25 km
+
+    @property
+    def coverage(self) -> coverage.Coverage | None:
+        return coverage.get(self.town.code)
 
     @property
     def offers(self) -> int:
@@ -107,6 +121,8 @@ def find(query: TownQuery, listing_counts: Mapping[str, int], program_counts: Ma
     rows = []
     for town in candidates:
         if query.max_population and town.population >= query.max_population:
+            continue
+        if query.mobile and not coverage.mobile_ok(town.code):
             continue
         row = TownRow(town, listing_counts.get(town.code, 0), program_counts.get(town.code, 0))
         if query.with_offers and not row.offers:
@@ -140,6 +156,8 @@ def summary(query: TownQuery) -> list[tuple[str, dict[str, str]]]:
         chips.append((catalog.POPULATION_LIMITS[str(query.max_population)], query.params(max_population=None, page=1)))
     if query.with_offers:
         chips.append(("Con pisos u oportunidades", query.params(with_offers=False, page=1)))
+    if query.mobile:
+        chips.append(("Con 4G o 5G", query.params(mobile=False, mobile_asked=False, page=1)))
     return chips
 
 

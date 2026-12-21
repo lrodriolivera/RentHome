@@ -12,6 +12,14 @@
     {% if town.population < 5000 %}<span class="tag ok">pueblo pequeño</span>{% endif %}
     <span class="tag">código INE {{ town.code }}</span>
   </div>
+  {% if coverage %}
+  <p class="town-coverage small"><strong>Internet:</strong>
+    <span class="tag {{ 'ok' if coverage.g5 >= 90 else '' }}">5G · {{ coverage.g5 }} %</span>
+    <span class="tag {{ 'ok' if coverage.g4 >= 90 else '' }}">4G · {{ coverage.g4 }} %</span>
+    <span class="tag {{ 'ok' if coverage.fibre >= 90 else '' }}">fibra · {{ coverage.fibre }} %</span>
+    {% if not coverage.mobile_ok %}<span class="tag warn">{{ "no cumple tu mínimo de 4G o 5G" if needs_mobile else "cobertura móvil escasa" }}</span>{% endif %}
+    <span class="muted">de los hogares, {{ coverage_date }} (Ministerio)</span></p>
+  {% endif %}
   <div class="row town-head-actions">
     {{ save_town(town, is_saved, back) }}
     <a class="btn btn-ghost btn-sm" href="/municipios/{{ town.code }}/zona">Explorar la zona</a>

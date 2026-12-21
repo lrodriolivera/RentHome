@@ -10,8 +10,16 @@ from sqlalchemy.orm import Session, defer, joinedload
 
 from ..parse import norm
 from . import catalog, territory
-from .criteria import (area_keys, is_national, municipality_codes, region_keys, search_areas,
-                       wanted_services)
+from .criteria import (
+    area_keys,
+    is_national,
+    mobile_fails,
+    municipality_codes,
+    needs_mobile,
+    region_keys,
+    search_areas,
+    wanted_services,
+)
 from .models import AreaReport, Listing, UserListing, utcnow, visible_listing
 
 MIN_PLAUSIBLE_RENT = 300          # islas y Barcelona: por debajo, casi seguro un error de lectura
@@ -33,6 +41,7 @@ class Match:
     services_unknown: bool = False   # se pidieron servicios cerca y la zona aún no está analizada
     town: territory.Municipality | None = None   # municipio del anuncio, si se ha identificado
     town_unknown: bool = False       # se pidió un tamaño máximo de pueblo y no se sabe el municipio
+    coverage_unknown: bool = False   # se exige 4G o 5G y no se sabe el municipio
     distance_km: float | None = None  # en «Cerca de mí»: del punto buscado al centro del municipio
 
 
@@ -122,6 +131,7 @@ def find(db: Session, criteria, user_id: int, new_since: dt.datetime | None = No
     # solo municipios (sin zonas ni comunidades): se limita a esos pueblos
     only_towns = bool(towns) and not national and not area_keys(criteria) and not region_keys(criteria)
     max_population = getattr(criteria, "max_population", None) if criteria is not None and not only_saved else None
+    mobile = criteria is not None and needs_mobile(criteria) and not only_saved
     states = {s.listing_id: s for s in db.scalars(select(UserListing).where(UserListing.user_id == user_id))}
     # el texto completo de la ficha solo lo usa la IA: no se carga para pintar listados
     base = select(Listing).options(joinedload(Listing.agency), defer(Listing.text))
@@ -151,6 +161,8 @@ def find(db: Session, criteria, user_id: int, new_since: dt.datetime | None = No
         town = territory.get(listing.municipality)
         if max_population and town is not None and town.population >= max_population:
             continue
+        if mobile and mobile_fails(criteria, town):
+            continue
         score, preferred, highlights = (_score(listing, criteria, zone_terms, towns) if criteria is not None
                                         else (0, False, ()))
         passes, points, near, unknown = _services(wanted, zones.get(listing.id), required)
@@ -163,6 +175,7 @@ def find(db: Session, criteria, user_id: int, new_since: dt.datetime | None = No
             fit_score=state.fit_score if state else None,
             fit_reason=read_reason(state) if state and read_reason else "",
             services_unknown=unknown, town=town, town_unknown=bool(max_population) and town is None,
+            coverage_unknown=mobile and town is None,
         ))
     return sorted(matches, key=lambda m: (-(m.fit_score or 0) if only_saved else 0, -m.score,
                                           m.listing.price or 10**9, m.listing.id))

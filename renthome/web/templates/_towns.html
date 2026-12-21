@@ -11,7 +11,8 @@
     <span class="town-name"><strong>{{ t.name }}</strong>
       <span class="town-where">{% if r.km is defined %}{{ "aquí" if r.km < 1 else "a %d km"|format(r.km|round|int) }} · {% endif %}{{ t.province_name }} · {{ catalog.REGIONS[t.region] }}</span></span>
     <span class="town-pop"><strong class="num">{{ t.population|thousands }}</strong> hab. <span class="town-size size-{{ t.size }}">{{ t.size }}</span></span>
-    <span class="town-offers">
+    <span class="town-offers">{% set c = r.coverage if r.coverage is defined else none %}
+      {% if c %}{% if c.best %}<span class="badge net" title="4G: {{ c.g4 }} % de los hogares · 5G: {{ c.g5 }} % · fibra: {{ c.fibre }} %">{{ c.best }}</span>{% else %}<span class="badge weak" title="4G: {{ c.g4 }} % de los hogares · 5G: {{ c.g5 }} %">poca cobertura</span>{% endif %}{% endif %}
       {% if r.listings %}<span class="badge">{{ r.listings }} {{ "piso" if r.listings == 1 else "pisos" }}</span>{% endif %}
       {% if r.programs %}<span class="badge ok">{{ r.programs }} {{ "oportunidad" if r.programs == 1 else "oportunidades" }}</span>{% endif %}
       {% if not r.listings and r.nearby %}<span class="badge soft">{{ r.nearby }} {{ "piso" if r.nearby == 1 else "pisos" }} cerca</span>

@@ -1,12 +1,12 @@
 """Criterios de búsqueda: lectura del formulario y resumen legible."""
 from __future__ import annotations
 
-from . import catalog, forms, territory
+from . import catalog, coverage, forms, territory
 
 CRITERIA_FIELDS = ("areas", "zones", "property_types", "max_price", "min_bedrooms", "preferred_bedrooms",
                    "min_size_m2", "furnished", "needs_pets_allowed", "needs_parking", "needs_elevator",
                    "wants_terrace", "wanted_services", "services_required", "regions", "all_spain", "municipalities",
-                   "max_population")
+                   "max_population", "needs_mobile")
 MAX_MUNICIPALITIES = 25
 
 
@@ -31,6 +31,7 @@ def read_form(form) -> dict:
         "all_spain": forms.flag(form, "all_spain") or None,
         "municipalities": read_municipalities(str(form.get("municipalities") or "")) or None,
         "max_population": int(forms.choice(form, "max_population", catalog.POPULATION_LIMITS) or 0) or None,
+        "needs_mobile": forms.flag(form, "needs_mobile") or None,
     }
     if not (values["areas"] or values["regions"] or values["all_spain"] or values["municipalities"]):
         raise forms.FormError("Elige al menos una zona, una comunidad, un municipio o «Toda España».")
@@ -61,6 +62,16 @@ def municipality_codes(criteria) -> list[str]:
 def municipality_names(criteria) -> str:
     """Para volver a pintar el campo del formulario."""
     return ", ".join(territory.get(c).label for c in municipality_codes(criteria))  # type: ignore[union-attr]
+
+
+def needs_mobile(criteria) -> bool:
+    """La persona solo quiere municipios con buena cobertura móvil (teletrabajo)."""
+    return bool(getattr(criteria, "needs_mobile", False))
+
+
+def mobile_fails(criteria, town: territory.Municipality | None) -> bool:
+    """True si se exige 4G o 5G y el municipio, que se conoce, no llega al mínimo."""
+    return needs_mobile(criteria) and town is not None and not coverage.mobile_ok(town.code)
 
 
 def region_keys(criteria) -> list[str]:
@@ -114,6 +125,8 @@ def summary(criteria) -> str:
     parts = [_where(criteria)]
     if getattr(criteria, "max_population", None):
         parts.append("pueblos de menos de " + f"{criteria.max_population:,}".replace(",", ".") + " hab.")
+    if needs_mobile(criteria):
+        parts.append("con 4G o 5G")
     if criteria.max_price:
         parts.append("hasta " + f"{criteria.max_price:,}".replace(",", ".") + " €")
     parts.append("estudios incluidos" if criteria.min_bedrooms == 0 else f"{criteria.min_bedrooms}+ hab.")
