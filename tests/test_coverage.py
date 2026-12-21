@@ -1,6 +1,8 @@
 """Cobertura 4G/5G por municipio: dato oficial, filtro del buscador y requisito de la búsqueda."""
 from __future__ import annotations
 
+import re
+
 from renthome.web import coverage, criteria, matching, territory, town_search
 from renthome.web.models import SearchPreference
 
@@ -80,3 +82,31 @@ def test_requirement_is_saved_from_the_search_form(app):
     assert response.status_code == 303
     with db_session(app) as db:
         assert db.get(SearchPreference, 1).needs_mobile is True
+
+
+def test_near_me_applies_the_coverage_requirement(app):
+    from renthome.web import nearby
+
+    add_user(app, "g@example.org", areas="teruel", needs_mobile=True)
+    add_user(app, "h@example.org", areas="teruel")
+    agency = add_agency(app, areas="teruel")
+    add_listing(app, agency, "ok", title="Casa con buena red", area="teruel", municipality=ALLEPUZ, price=400)
+    add_listing(app, agency, "mal", title="Casa sin cobertura", area="teruel", municipality=SIN_RED, price=300)
+    url = "/cerca?lat=40.49&lon=-0.76&radio=50"
+
+    nomad = login(app, "g@example.org")
+    page = nomad.get(url).text
+    assert "Casa con buena red" in page and "Casa sin cobertura" not in page
+    assert "poca cobertura" not in page and "solo en municipios con 4G o 5G" in page
+    assert re.search(r'name="cobertura" value="1" checked', page)
+    off = nomad.get(url + "&cobertura=0").text
+    assert "Casa sin cobertura" in off and not re.search(r'name="cobertura" value="1" checked', off)
+
+    other = login(app, "h@example.org")
+    assert "Casa sin cobertura" in other.get(url).text
+    assert "Casa sin cobertura" not in other.get(url + "&cobertura=1").text
+
+    on = nearby.read({"lat": "40.49", "lon": "-0.76"}, mobile_default=True)
+    assert on.mobile and "cobertura" not in on.params()
+    assert nearby.read({"lat": "40.49", "lon": "-0.76", "cobertura": "0"}, True).params()["cobertura"] == "0"
+    assert nearby.read({"lat": "40.49", "lon": "-0.76", "cobertura": "1"}).params()["cobertura"] == "1"

@@ -20,7 +20,7 @@ from pathlib import Path
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, defer, joinedload
 
-from . import catalog, programs, territory
+from . import catalog, coverage, programs, territory
 from .matching import NEW_WINDOW_DAYS, Match, min_rent
 from .models import Listing, Program, UserListing, utcnow, visible_listing
 
@@ -83,11 +83,14 @@ class NearQuery:
     min_bedrooms: int = 0
     sort: str = "distancia"
     outside: bool = False                           # llegó una posición fuera de España
+    mobile: bool = False                            # solo municipios con 4G o 5G
+    mobile_default: bool = False                    # la persona lo exige en su búsqueda: va puesto salvo que lo quite
 
     def params(self, **changes) -> dict[str, str]:
         values = {"radio": str(self.radius), "tipo": self.property_type,
                   "precio": str(self.max_price or ""), "hab": str(self.min_bedrooms or ""),
-                  "orden": self.sort if self.sort != "distancia" else ""}
+                  "orden": self.sort if self.sort != "distancia" else "",
+                  "cobertura": "" if self.mobile == self.mobile_default else ("1" if self.mobile else "0")}
         if self.origin is not None:
             values["desde"] = self.origin.code
         elif self.point is not None:
@@ -109,14 +112,18 @@ def _int(params: Mapping[str, str], name: str, low: int, high: int) -> int | Non
     return int(value) if value is not None and low <= value <= high else None
 
 
-def read(params: Mapping[str, str]) -> NearQuery:
+def read(params: Mapping[str, str], mobile_default: bool = False) -> NearQuery:
+    """`mobile_default`: la persona exige 4G o 5G; el filtro va puesto salvo que lo quite (cobertura=0)."""
     radius = _int(params, "radio", 1, 500)
+    asked = str(params.get("cobertura") or "")[:1]
     options = {
         "radius": radius if radius in RADII else DEFAULT_RADIUS,
         "property_type": str(params.get("tipo") or "") if params.get("tipo") in catalog.PROPERTY_TYPES else "",
         "max_price": _int(params, "precio", 100, 100_000),
         "min_bedrooms": _int(params, "hab", 0, 10) or 0,
         "sort": str(params.get("orden")) if params.get("orden") in SORTS else "distancia",
+        "mobile": asked == "1" or (mobile_default and asked != "0"),
+        "mobile_default": mobile_default,
     }
     origin_text = " ".join(str(params.get("desde") or "").split())[:120]
     origin = territory.resolve(origin_text) if origin_text else None    # código INE o «Allepuz (Teruel)»
@@ -139,6 +146,10 @@ class NearTown:
     km: float
     listings: int
     programs: int
+
+    @property
+    def coverage(self) -> coverage.Coverage | None:
+        return coverage.get(self.town.code)
 
     @property
     def offers(self) -> int:
@@ -170,6 +181,8 @@ def find(db: Session, query: NearQuery, user_id: int) -> NearResults | None:
         return None
     here, here_km = found
     distances = within(query.point, query.radius)
+    if query.mobile:        # sin 4G ni 5G no se enseña ni el pueblo ni lo que hay en él
+        distances = {code: km for code, km in distances.items() if coverage.mobile_ok(code)}
     listings = _listings(db, query, distances, user_id)
     near_programs = _programs(db, distances)
     listing_counts: dict[str, int] = {}

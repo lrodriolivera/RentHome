@@ -66,9 +66,10 @@ Cada municipio lleva el porcentaje de hogares con 4G, 5G y fibra (`renthome/web/
 
 - **Ficha y lista de municipios**: muestran la cobertura; en la lista, «5G», «4G» o «poca cobertura».
 - **Filtro «Solo con 4G o 5G»** en Municipios (`cobertura=1`), que también aplica a «Ver los pisos de …».
-- **Imprescindible «4G o 5G en el municipio»** en «Mi búsqueda» y en las búsquedas guardadas (`needs_mobile`): oculta los pisos de municipios que no llegan al mínimo, marca como «no encaja» las oportunidades de esos municipios y deja el filtro de Municipios puesto por defecto (se puede quitar con `cobertura=0`). Los anuncios sin municipio identificado no se ocultan: salen con «cobertura 4G/5G sin confirmar».
+- **«Cerca de mí»** tiene el mismo filtro: con él puesto no salen los pisos, las oportunidades ni los pueblos de municipios que no llegan al mínimo, y los pueblos de alrededor muestran su cobertura.
+- **Imprescindible «4G o 5G en el municipio»** en «Mi búsqueda» y en las búsquedas guardadas (`needs_mobile`): oculta los pisos de municipios que no llegan al mínimo, marca como «no encaja» las oportunidades de esos municipios y deja el filtro de Municipios y de «Cerca de mí» puesto por defecto (se puede quitar con `cobertura=0`). Los anuncios sin municipio identificado no se ocultan: salen con «cobertura 4G/5G sin confirmar».
 
-Es un dato del municipio entero, no de cada casa. Para actualizarlo hay que volver a extraer el CSV del fichero del Ministerio cuando publique el informe siguiente. «Cerca de mí» no aplica este filtro.
+Es un dato del municipio entero, no de cada casa. Para actualizarlo hay que volver a extraer el CSV del fichero del Ministerio cuando publique el informe siguiente.
 
 ### Enlace «Volver»
 

@@ -16,7 +16,7 @@ PRICE_STEPS = (400, 600, 800, 1000, 1500, 2000)
 
 @router.get("/cerca")
 def near_me(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
-    query = nearby.read(request.query_params)
+    query = nearby.read(request.query_params, bool(getattr(user.preference, "needs_mobile", False)))
     results = nearby.find(db, query, user.id)
     back = "/cerca" + (f"?{urlencode(query.params())}" if query.point else "")
     return render(request, "cerca.html", user=user, query=query, results=results, radii=nearby.RADII,

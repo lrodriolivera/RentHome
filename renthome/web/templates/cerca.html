@@ -7,7 +7,7 @@
   <p class="eyebrow">Cerca de mí</p>
   {% if results %}
   <h1>{% if query.origin %}Alrededor de <em>{{ results.here.name }}</em>.{% else %}Estás {{ "en" if results.here_km < 3 else "cerca de" }} <em>{{ results.here.name }}</em>.{% endif %}</h1>
-  <p>{{ results.here.province_name }} · {{ catalog.REGIONS[results.here.region] }}. Pisos, viviendas municipales y pueblos a menos de {{ query.radius }} km{% if not query.origin %} de tu posición{% endif %}.</p>
+  <p>{{ results.here.province_name }} · {{ catalog.REGIONS[results.here.region] }}. Pisos, viviendas municipales y pueblos a menos de {{ query.radius }} km{% if not query.origin %} de tu posición{% endif %}{% if query.mobile %}, solo en municipios con 4G o 5G{% endif %}.</p>
   {% else %}
   <h1>Busca alrededor de ti.</h1>
   <p>Usa el GPS del móvil para ver los pisos en alquiler, las viviendas municipales y las ayudas de los pueblos que tienes cerca.</p>
@@ -31,6 +31,7 @@
              value="{{ query.origin.label if query.origin else '' }}" placeholder="Nombre del pueblo">
       <datalist id="c-lista"></datalist>
       <input type="hidden" name="radio" value="{{ query.radius }}">
+      {% if query.mobile != query.mobile_default %}<input type="hidden" name="cobertura" value="{{ '1' if query.mobile else '0' }}">{% endif %}
       <button class="btn btn-ghost" type="submit">Buscar</button>
     </div>
   </form>
@@ -54,6 +55,8 @@
     <div class="field"><label for="c-orden">Ordenar</label>
       <select id="c-orden" name="orden">{% for k, v in sorts.items() %}<option value="{{ k }}"{% if query.sort == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
   </div>
+  {% if query.mobile_default %}<input type="hidden" name="cobertura" value="0">{% endif %}
+  <label class="check near-toggle"><input type="checkbox" name="cobertura" value="1"{% if query.mobile %} checked{% endif %}><span>Solo con 4G o 5G</span></label>
   <noscript><button class="btn btn-sm" type="submit">Aplicar</button></noscript>
 </form>
 
