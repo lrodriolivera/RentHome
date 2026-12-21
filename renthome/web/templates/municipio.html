@@ -1,7 +1,8 @@
 {% extends "base.html" %}
-{% from "_macros.html" import flashes with context %}
+{% from "_macros.html" import csrf, flashes with context %}
 {% from "_towns.html" import save_town with context %}
 {% block title %}{{ town.name }}{% endblock %}
+{% block head %}{% if search_busy %}<meta http-equiv="refresh" content="20">{% endif %}{% endblock %}
 {% block content %}
 <header class="page-head">
   <p class="eyebrow"><a href="/municipios">Municipios</a> · {{ town.province_name }} · {{ region }}</p>
@@ -18,14 +19,48 @@
 </header>
 {{ flashes() }}
 
+{% macro listing_item(l, where="") %}<li><a href="/pisos/{{ l.id }}/contactar">{{ l.title }}</a> · {{ l.price|money if l.price else "precio a consultar" }}{% if l.bedrooms is not none %} · {{ l.bedrooms }} hab.{% endif %} · {{ l.agency.name }}{% if where %} · <span class="muted">{{ where }}</span>{% endif %}</li>{% endmacro %}
 <section class="stack">
-  <h2>Pisos en alquiler</h2>
+  <h2>Pisos en alquiler{% if listings %} <span class="count">{{ listings|length }}</span>{% endif %}</h2>
   {% if listings %}
-  <ul class="plain">{% for l in listings %}<li><a href="/pisos/{{ l.id }}/contactar">{{ l.title }}</a> · {{ l.price|money if l.price else "precio a consultar" }}{% if l.bedrooms is not none %} · {{ l.bedrooms }} hab.{% endif %} · {{ l.agency.name }}</li>{% endfor %}</ul>
+  <ul class="plain">{% for l in listings %}{{ listing_item(l) }}{% endfor %}</ul>
   {% else %}
-  <p class="empty">No hay anuncios con este municipio identificado.{% if agencies %} En la zona trabajan {{ agencies|length }} inmobiliarias de la plataforma: {{ agencies|map(attribute="name")|join(", ") }}.{% endif %}</p>
+  <p class="empty">Ahora mismo no hay ningún anuncio de alquiler en {{ town.name }} entre las inmobiliarias que sigue la plataforma.{% if agencies %} En su provincia seguimos {{ agencies|length }}: {{ agencies|map(attribute="name")|join(", ") }}.{% endif %}</p>
   {% endif %}
 </section>
+
+{% if around is not none %}
+<section class="stack">
+  <h2>Pisos cerca de {{ town.name }}{% if around.total %} <span class="count">{{ around.total }}</span>{% endif %}</h2>
+  {% if around.items %}
+  <p class="muted small">En otros municipios a menos de {{ around.radius }} km, del más cercano al más lejano. La distancia es en línea recta entre los centros de los municipios.</p>
+  <ul class="plain">{% for l, t, km in around.items %}{{ listing_item(l, t.name ~ ", a " ~ (km|round|int) ~ " km") }}{% endfor %}</ul>
+  {% if around.total > around.items|length %}<p class="small"><a href="/cerca?desde={{ town.code }}&amp;radio={{ around.radius }}">Ver los {{ around.total }} en «Cerca de mí»</a></p>{% endif %}
+  {% else %}
+  <p class="empty">Tampoco hay anuncios en los municipios a menos de {{ around.radius }} km.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if user.is_admin %}
+<section class="stack agency-search">
+  <h2>Buscar más inmobiliarias aquí</h2>
+  <p class="small">Los pisos salen de las webs de inmobiliarias locales. Esta búsqueda localiza las que hay a {{ search_radius_km }} km de {{ town.name }} (a 50 km si no hay ninguna tan cerca), comprueba cuáles publican alquileres que se puedan leer y te las deja para revisar. Cada vez analiza hasta 10 webs nuevas.</p>
+  {% if agency_search %}
+  <p class="notice{% if agency_search.status == 'failed' %} error{% endif %}" role="status">
+    {% if search_busy %}Buscando inmobiliarias… Esta página se actualiza sola.
+    {% elif agency_search.status == "failed" %}La última búsqueda falló: {{ agency_search.error }}
+    {% else %}Última búsqueda ({{ agency_search.finished_at.strftime("%d/%m/%Y") if agency_search.finished_at else "" }}): {{ agency_search.suggested }} webs encontradas, {{ agency_search.analysed }} nuevas analizadas, {{ agency_search.viable }} se pueden rastrear.
+      {% if agency_search.viable %}<a href="/admin/candidatas">Revisar las candidatas</a>{% endif %}
+      {% if agency_search.sources %}<span class="muted small">{{ agency_search.sources }}</span>{% endif %}{% endif %}
+  </p>
+  {% endif %}
+  {% if not search_busy %}
+  <form method="post" action="/municipios/{{ town.code }}/buscar-inmobiliarias">{{ csrf() }}
+    <button class="btn btn-ghost" type="submit">{{ "Buscar otra vez" if agency_search else "Buscar inmobiliarias a %d km"|format(search_radius_km) }}</button></form>
+  {% endif %}
+</section>
+{% endif %}
 
 <section class="stack">
   <h2>Qué puedes pedir si te mudas aquí</h2>

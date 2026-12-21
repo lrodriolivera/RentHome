@@ -220,3 +220,49 @@ def _programs(db: Session, distances: dict[str, float]) -> list[NearProgram]:
     out = [NearProgram(p, t, distances[p.municipality]) for p in rows if (t := territory.get(p.municipality))]
     order = {"abierto": 0, "vigente": 1, "recurrente": 2, "no_verificado": 3}
     return sorted(out, key=lambda r: (order.get(r.program.status, 9), r.km))
+
+
+# ---------- alrededor de un municipio ----------
+
+AROUND_RADII = (25, 50)             # km: primero cerca; si no hay nada, se amplía
+AROUND_LIMIT = 12
+
+
+@dataclass(frozen=True)
+class Around:
+    radius: int
+    total: int
+    items: list[tuple[Listing, territory.Municipality, float]]   # anuncio, su municipio, km
+
+
+def around_town(db: Session, town: territory.Municipality) -> Around | None:
+    """Pisos de los municipios vecinos, del más cercano al más lejano. None si no hay coordenadas."""
+    centre = coordinates().get(town.code)
+    if centre is None:
+        return None
+    for radius in AROUND_RADII:
+        distances = {code: km for code, km in within(centre, radius).items() if code != town.code}
+        rows = db.scalars(select(Listing).options(joinedload(Listing.agency), defer(Listing.text)).where(
+            visible_listing(), Listing.municipality.in_(list(distances)))).all() if distances else []
+        if rows:
+            rows.sort(key=lambda l: (distances[l.municipality], l.price or 10**9))
+            items = [(l, t, distances[l.municipality]) for l in rows[:AROUND_LIMIT]
+                     if (t := territory.get(l.municipality))]
+            return Around(radius, len(rows), items)
+    return Around(AROUND_RADII[-1], 0, [])
+
+
+def counts_around(codes: list[str], listing_counts: Mapping[str, int], radius: int = AROUND_RADII[0]) -> dict[str, int]:
+    """{código: pisos en otros municipios a menos de `radius` km}, para una página de la lista."""
+    points = coordinates()
+    sources = [(points[c], n, c) for c, n in listing_counts.items() if n and c in points]
+    out = {}
+    for code in codes:
+        here = points.get(code)
+        if here is None:
+            continue
+        total = sum(n for xy, n, other in sources
+                    if other != code and abs(xy[0] - here[0]) * 111 <= radius and distance_km(here, xy) <= radius)
+        if total:
+            out[code] = total
+    return out

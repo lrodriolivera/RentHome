@@ -60,7 +60,12 @@
       <form method="post" action="/logout">{{ csrf() }}<button class="linklike" type="submit">Salir</button></form>
     </div>
   </header>
-  <main class="main"><div class="page">{% block content %}{% endblock %}</div></main>
+  {% set tops = ["/", "/pisos", "/cerca", "/favoritos", "/busquedas", "/pueblos", "/municipios", "/perfil", "/busqueda", "/documentos", "/cuenta", "/mis-datos", "/admin/usuarios", "/admin/inmobiliarias", "/admin/oportunidades", "/admin/registro"] %}
+  {% set parts = path.strip("/").split("/") %}
+  {% set section = "/" ~ parts[:2]|join("/") if "/" ~ parts[:2]|join("/") in tops else ("/" ~ parts[0] if "/" ~ parts[0] in tops else "/") %}
+  <main class="main"><div class="page">
+    {% if path not in tops %}<a class="back-link" href="{{ section }}" data-back>{{ icon("back") }}<span>Volver</span></a>{% endif %}
+    {% block content %}{% endblock %}</div></main>
   {% set rural = path.startswith("/pueblos") or path.startswith("/municipios") %}
   <nav class="tabbar" aria-label="Accesos rápidos">
     <a href="/"{% if path == "/" %} aria-current="page"{% endif %}>{{ icon("home") }}<span>Inicio</span></a>

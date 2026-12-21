@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from dataclasses import replace
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -9,7 +10,8 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, defer, joinedload
 
-from . import catalog, contact, forms, programs, territory, town_search
+from . import catalog, contact, forms, nearby, programs, territory, town_search
+from .agency_finder import AROUND_RADIUS_M
 from .config import Settings
 from .deps import (
     audit,
@@ -26,6 +28,7 @@ from .models import (
     Listing,
     Program,
     SavedSearch,
+    TownSearch,
     User,
     UserProgram,
     utcnow,
@@ -35,6 +38,7 @@ from .routes_ai import read_draft, user_state
 from .routes_search import MAX_SAVED_SEARCHES, safe_next
 
 router = APIRouter()
+MAX_ACTIVE_SEARCHES = 3      # búsquedas de inmobiliarias en cola a la vez
 NATIONAL_SEARCH_NAME = "Toda España a mi medida"
 RENT_SHARE_OF_INCOME = 0.35     # alquiler razonable: hasta un 35 % de los ingresos netos
 PROGRAM_STATES = {"saved": "saved", "hidden": "hidden", "none": ""}
@@ -158,6 +162,8 @@ def towns(request: Request, user: User = Depends(require_user), db: Session = De
         Program.municipality != "", Program.status.in_(programs.VISIBLE_STATUS)).group_by(Program.municipality)).all())
     rows = town_search.find(query, listing_counts, program_counts)
     shown, page, pages = town_search.page(rows, query.page)
+    around = nearby.counts_around([r.town.code for r in shown if not r.listings], listing_counts)
+    shown = [replace(r, nearby=around.get(r.town.code, 0)) for r in shown]
     active = [town_search.TownRow(t, listing_counts.get(code, 0), program_counts.get(code, 0))
               for code in set(listing_counts) | set(program_counts) if (t := territory.get(code))]
     active.sort(key=lambda r: (-r.offers, r.town.name))
@@ -178,9 +184,44 @@ def town_page(code: str, request: Request, user: User = Depends(require_user), d
     today = dt.date.today()
     rows = [(p, *programs.checks(p, user, town, today)) for p in related]
     agencies = [a for a in db.scalars(select(Agency).where(Agency.enabled)) if town.area in a.area_list]
+    search = db.scalars(select(TownSearch).where(TownSearch.town_code == town.code)
+                        .order_by(TownSearch.id.desc()).limit(1)).first() if user.is_admin else None
     return render(request, "municipio.html", user=user, town=town, region=catalog.REGIONS.get(town.region, ""),
                   programs=rows, listings=_town_listings(db, town), agencies=agencies, back=f"/municipios/{code}",
-                  is_saved=any(s.town_code == town.code for s in user.saved_towns))
+                  is_saved=any(s.town_code == town.code for s in user.saved_towns),
+                  around=nearby.around_town(db, town), agency_search=search,
+                  search_busy=bool(search and search.status in ("queued", "running")),
+                  search_radius_km=AROUND_RADIUS_M // 1000)
+
+
+@router.post("/municipios/{code}/buscar-inmobiliarias", dependencies=[Depends(verify_csrf)])
+def search_agencies(code: str, request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """Busca webs de inmobiliarias en 25 km alrededor del municipio. Lo que sirva queda como candidata."""
+    town = territory.get(code)
+    if town is None:
+        raise HTTPException(status_code=404)
+    back = RedirectResponse(f"/municipios/{code}", status_code=303)
+    if request.app.state.llm is None:
+        flash(request, "La búsqueda necesita el modelo de IA local, que no está configurado.", "error")
+        return back
+    if town.code not in nearby.coordinates():
+        flash(request, "No tengo las coordenadas de este municipio para buscar alrededor.", "error")
+        return back
+    active = db.scalars(select(TownSearch).where(TownSearch.status.in_(("queued", "running")))).all()
+    if any(s.town_code == town.code for s in active):
+        flash(request, f"Ya se está buscando alrededor de {town.name}; espera a que termine.", "error")
+        return back
+    if len(active) >= MAX_ACTIVE_SEARCHES:
+        flash(request, "Hay varias búsquedas en marcha. Espera a que termine alguna.", "error")
+        return back
+    search = TownSearch(area=town.area, town=town.name[:80], town_code=town.code)
+    db.add(search)
+    db.commit()  # antes de encolar: el worker la lee desde otra sesión
+    request.app.state.worker.request_town_discovery(search.id)
+    audit(db, request, admin.id, "busqueda_ciudad", f"{town.name} ({town.code}), {AROUND_RADIUS_M // 1000} km")
+    flash(request, f"Buscando inmobiliarias a {AROUND_RADIUS_M // 1000} km de {town.name}. Tarda unos minutos; "
+                   "las que se puedan rastrear quedarán pendientes de tu revisión.")
+    return back
 
 
 # ---------- contactar con quien ofrece un piso ----------

@@ -20,6 +20,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import (
     agencies,
+    geo,
     programs,
     routes_admin,
     routes_agencies,
@@ -133,6 +134,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     for db in session_scope(session_factory):
         added = agencies.seed(db)
         new_programs, _updated = programs.seed(db)
+        located = geo.backfill(db)
+    if located:
+        log.info("Asignado municipio a %d anuncios que solo tenían localidad", located)
     if added:
         log.info("Añadidas %d inmobiliarias iniciales", added)
     if new_programs:

@@ -43,6 +43,8 @@ GEOAPIFY_FREE_DAILY = 3000       # cupo gratuito diario, sin tarjeta
 GEOAPIFY_DEFAULT_DAILY = 2500    # margen bajo el cupo por si la clave se usa en otra parte
 GEOAPIFY_RESULTS_PER_QUERY = 20  # hasta 20 lugares cuesta 1 crédito; cada detalle pedido cuesta 1 más
 TOWN_RADIUS_M = 6000
+AROUND_WIDE_M = 50_000           # si a 25 km no hay ninguna, se amplía
+AROUND_RADIUS_M = 25_000         # desde la ficha de un municipio: los pueblos pequeños dependen de la cabecera de comarca
 WEBSITE_TAGS = ("website", "contact:website", "url")
 
 
@@ -201,11 +203,15 @@ class GeoapifyPlaces:
         except ValueError as exc:
             raise SourceError("Geoapify: respuesta no válida") from exc
 
-    def search(self, area: str) -> list[str]:
-        west, south, east, north = AREA_BOUNDS[area]
+    def search(self, area: str, center: tuple[float, float] | None = None, radius: int = AROUND_RADIUS_M) -> list[str]:
+        if center is not None:      # alrededor de un punto, primero lo más cercano
+            lat, lon = center
+            where = {"filter": f"circle:{lon:.5f},{lat:.5f},{radius}", "bias": f"proximity:{lon:.5f},{lat:.5f}"}
+        else:
+            west, south, east, north = AREA_BOUNDS[area]
+            where = {"filter": f"rect:{west},{south},{east},{north}"}
         payload = self._request(GEOAPIFY_PLACES_URL, {
-            "categories": GEOAPIFY_CATEGORY, "filter": f"rect:{west},{south},{east},{north}",
-            "limit": GEOAPIFY_RESULTS_PER_QUERY})
+            "categories": GEOAPIFY_CATEGORY, **where, "limit": GEOAPIFY_RESULTS_PER_QUERY})
         place_ids: list[str] = []
         for feature in payload.get("features") or []:
             place_id = (feature.get("properties") or {}).get("place_id") if isinstance(feature, dict) else None
@@ -238,9 +244,9 @@ def _queries(area: str, town: str) -> list[str]:
     return [f"inmobiliaria {place} alquiler anual", f"inmobiliaria {place} {region} alquiler larga duración"]
 
 
-def _osm_query(area: str, center: tuple[float, float] | None) -> str:
+def _osm_query(area: str, center: tuple[float, float] | None, radius: int = TOWN_RADIUS_M) -> str:
     if center is not None:
-        scope = f"(around:{TOWN_RADIUS_M},{center[0]:.5f},{center[1]:.5f})"
+        scope = f"(around:{radius},{center[0]:.5f},{center[1]:.5f})"
     else:
         west, south, east, north = AREA_BOUNDS[area]
         scope = f"({south},{west},{north},{east})"
@@ -269,30 +275,32 @@ class AgencyFinder:
                                  ("Brave Search", self.brave)) if s is not None]
         return " y ".join(names) if len(names) <= 2 else ", ".join(names[:-1]) + " y " + names[-1]
 
-    def _osm(self, area: str, town: str, notes: list[str]) -> list[str]:
-        center = None
-        if town:
+    def _osm(self, area: str, town: str, notes: list[str], point: tuple[float, float] | None = None,
+             around: int = AROUND_RADIUS_M) -> list[str]:
+        center, radius = point, around if point else TOWN_RADIUS_M
+        if town and point is None:
             location = self.sources.geocode(town, area)
             if location is None:
                 notes.append(f"{town} no se encontró en OpenStreetMap")
                 return []
             center = (location.lat, location.lon)
         try:
-            payload = self.sources.overpass(_osm_query(area, center))
+            payload = self.sources.overpass(_osm_query(area, center, radius))
         except SourceError:
             notes.append("OpenStreetMap no respondió")
             return []
         return [next((t[k] for k in WEBSITE_TAGS if t.get(k)), "")
                 for t in ((e.get("tags") or {}) for e in payload.get("elements") or [])]
 
-    def _web(self, area: str, town: str, notes: list[str]) -> list[str]:
+    def _web(self, area: str, town: str, notes: list[str], point: tuple[float, float] | None = None,
+             around: int = AROUND_RADIUS_M) -> list[str]:
         if not self.web_search_ready:
             notes.append("búsqueda web desactivada (sin clave de Geoapify, Google Places ni Brave Search)")
             return []
         urls: list[str] = []
         if self.geoapify is not None:
             try:
-                urls += self.geoapify.search(area)
+                urls += self.geoapify.search(area, point, around)
             except SourceError as exc:
                 log.warning("Geoapify: %s", exc)
                 notes.append("cupo gratuito de Geoapify agotado hoy" if "agotado" in str(exc)
@@ -315,16 +323,23 @@ class AgencyFinder:
                 break
         return urls
 
-    def find(self, area: str, town: str) -> FoundSites:
-        """Webs de inmobiliarias de una ciudad (o de toda la zona si `town` está vacío)."""
+    def find(self, area: str, town: str, point: tuple[float, float] | None = None) -> FoundSites:
+        """Webs de inmobiliarias de una ciudad (o de toda la zona si `town` está vacío). Con `point`
+        (latitud, longitud del municipio) se busca en 25 km a la redonda, sin geocodificar el nombre."""
         notes: list[str] = []
         sites: dict[str, str] = {}
         counts = {"osm": 0, "web": 0}
-        for origin, raw_urls in (("osm", self._osm(area, town, notes)), ("web", self._web(area, town, notes))):
-            for raw in raw_urls:
-                site = normalise_site(raw[:200]) if raw else None
-                if site is None or is_portal(site) or site_key(site) in sites:
-                    continue
-                sites[site_key(site)] = site
-                counts[origin] += 1
+        for around in ((AROUND_RADIUS_M, AROUND_WIDE_M) if point else (AROUND_RADIUS_M,)):
+            for origin, raw_urls in (("osm", self._osm(area, town, notes, point, around)),
+                                     ("web", self._web(area, town, notes, point, around))):
+                for raw in raw_urls:
+                    site = normalise_site(raw[:200]) if raw else None
+                    if site is None or is_portal(site) or site_key(site) in sites:
+                        continue
+                    sites[site_key(site)] = site
+                    counts[origin] += 1
+            if sites:
+                break
+            if point and around != AROUND_WIDE_M:
+                notes[:] = [f"nada a {AROUND_RADIUS_M // 1000} km: ampliado a {AROUND_WIDE_M // 1000} km"]
         return FoundSites(sites=list(sites.values()), osm=counts["osm"], web=counts["web"], notes="; ".join(notes))

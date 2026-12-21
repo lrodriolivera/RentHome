@@ -66,6 +66,7 @@ def build_fields(html: str, url: str, agency_name: str, areas: list[str], long_t
     town = territory.detect(texts, provinces or None)
     if legacy:
         area, place = geo.detect(texts, areas)
+        town = town or geo.town_of(area, place, texts[:2])
     elif town is not None:
         area, place = town.area, town.name
     else:

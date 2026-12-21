@@ -3,12 +3,18 @@ from __future__ import annotations
 
 import re
 
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session, defer
+
 from ..parse import PLACES as IBIZA_PLACES
 from ..parse import norm
+from . import territory
+from .models import Listing
 
 # zona → [(nombre a mostrar, [variantes normalizadas])]
 _PLACES: dict[str, list[tuple[str, list[str]]]] = {
-    "ibiza": [(name, variants) for name, variants in IBIZA_PLACES],
+    "ibiza": [("Can Escandell", ["can escandell"]), ("Sa Penya", ["sa penya"]), ("Es Cavallet", ["es cavallet"]),
+              ("Sa Caleta", ["sa caleta"]), *((name, variants) for name, variants in IBIZA_PLACES)],
     "formentera": [
         ("Sant Francesc", ["sant francesc", "san francisco javier"]), ("Es Pujols", ["es pujols"]),
         ("La Savina", ["la savina", "la sabina"]), ("Sant Ferran", ["sant ferran", "san fernando de ses roques"]),
@@ -112,3 +118,75 @@ def detect(texts: list[str], agency_areas: list[str]) -> tuple[str, str]:
             if found is not None:
                 return found
     return (agency_areas[0] if agency_areas else ""), ""
+
+
+# ---------- de localidad a municipio oficial ----------
+# Las zonas de origen (islas y Barcelona) detectan barrios y núcleos («Talamanca», «Santa Ponsa»)
+# que no son municipios. Aquí se dice a qué municipio del INE pertenece cada uno, para que el
+# anuncio aparezca en la ficha de su municipio.
+
+_IBIZA_TOWNS: dict[str, tuple[str, ...]] = {
+    "Eivissa": ("Eivissa", "Can Escandell", "Sa Penya", "Talamanca", "Marina Botafoch", "Figueretes", "Dalt Vila", "Can Misses", "Es Vivé",
+                "Ses Figueres"),
+    "Santa Eulària des Riu": ("Santa Eulària", "Sant Carles", "Santa Gertrudis", "Jesús", "Puig d'en Valls",
+                              "Es Canar", "Cala Llonga", "Cala Pada", "Siesta", "Roca Llisa", "Es Figueral"),
+    "Sant Antoni de Portmany": ("Sant Antoni", "Sant Rafel", "Sant Mateu", "Santa Agnès", "Cala Gració",
+                                "Buscastell"),
+    "Sant Josep de sa Talaia": ("Sant Josep", "Sant Jordi", "Sant Agustí", "Playa d'en Bossa", "Cala de Bou",
+                                "Cala Vadella", "Cala Tarida", "Es Cubells", "Cala Conta", "Es Cavallet", "Sa Caleta"),
+    "Sant Joan de Labritja": ("Sant Joan", "Sant Llorenç", "Sant Miquel", "Portinatx", "Sant Vicent"),
+}
+_TOWN_NAMES: dict[tuple[str, str], str] = {
+    **{("ibiza", place): town for town, places in _IBIZA_TOWNS.items() for place in places},
+    **{("formentera", name): "Formentera" for name, _ in _PLACES["formentera"]},
+    **{("mallorca", name): name for name, _ in _PLACES["mallorca"] if name != "Mallorca"},
+    **{("barcelona", name): "Barcelona" for name, _ in _PLACES["barcelona"]},
+    ("menorca", "Maó"): "Maó", ("menorca", "Ciutadella"): "Ciutadella de Menorca", ("menorca", "Alaior"): "Alaior",
+    ("menorca", "Es Mercadal"): "Es Mercadal", ("menorca", "Ferreries"): "Ferreries",
+    ("menorca", "Sant Lluís"): "Sant Lluís", ("menorca", "Es Migjorn"): "Es Migjorn Gran",
+    ("barcelona_area", "L'Hospitalet"): "L'Hospitalet de Llobregat", ("barcelona_area", "Badalona"): "Badalona",
+    ("barcelona_area", "Santa Coloma"): "Santa Coloma de Gramenet",
+    ("barcelona_area", "Sant Cugat"): "Sant Cugat del Vallès", ("barcelona_area", "Cornellà"): "Cornellà de Llobregat",
+    ("barcelona_area", "Esplugues"): "Esplugues de Llobregat", ("barcelona_area", "Sant Just"): "Sant Just Desvern",
+    ("barcelona_area", "Sant Boi"): "Sant Boi de Llobregat", ("barcelona_area", "El Prat"): "El Prat de Llobregat",
+    ("barcelona_area", "Viladecans"): "Viladecans", ("barcelona_area", "Gavà"): "Gavà",
+    ("barcelona_area", "Castelldefels"): "Castelldefels", ("barcelona_area", "Sitges"): "Sitges",
+    ("barcelona_area", "Sabadell"): "Sabadell", ("barcelona_area", "Terrassa"): "Terrassa",
+    ("barcelona_area", "Cerdanyola"): "Cerdanyola del Vallès", ("barcelona_area", "Rubí"): "Rubí",
+    ("barcelona_area", "Mollet"): "Mollet del Vallès", ("barcelona_area", "Granollers"): "Granollers",
+    ("barcelona_area", "Mataró"): "Mataró", ("barcelona_area", "Sant Adrià"): "Sant Adrià de Besòs",
+    ("barcelona_area", "Montgat"): "Montgat", ("barcelona_area", "Sant Feliu"): "Sant Feliu de Llobregat",
+    ("barcelona_area", "Molins de Rei"): "Molins de Rei",
+}
+# núcleos que la lista agrupa bajo un vecino más conocido, pero que son de otro municipio
+_TOWN_EXCEPTIONS: dict[str, list[tuple[str, str]]] = {
+    "mallorca": [("can picafort", "Santa Margalida"), ("cala millor", "Son Servera"),
+                 ("colonia de sant jordi", "Ses Salines")],
+}
+_PROVINCE_LABEL = {"barcelona": "Barcelona", "barcelona_area": "Barcelona"}
+
+
+def town_of(area: str, place: str, texts: list[str]) -> territory.Municipality | None:
+    """Municipio oficial de una localidad detectada por `detect`. None si la localidad es genérica."""
+    name = _TOWN_NAMES.get((area, place))
+    if name is None:
+        return None
+    zones = " | ".join(norm(text).replace("-", " ") for text in texts)
+    for variant, other in _TOWN_EXCEPTIONS.get(area, []):
+        if re.search(rf"(?<![a-z]){re.escape(variant)}(?![a-z])", zones):
+            name = other
+            break
+    return territory.resolve(f"{name} ({_PROVINCE_LABEL.get(area, 'Illes Balears')})")
+
+
+def backfill(db: Session) -> int:
+    """Asigna municipio a los anuncios antiguos que solo tienen localidad. Devuelve cuántos cambió."""
+    changed = 0
+    rows = db.scalars(select(Listing).options(defer(Listing.text)).where(
+        or_(Listing.municipality.is_(None), Listing.municipality == ""), Listing.place != ""))
+    for listing in rows:
+        town = town_of(listing.area, listing.place, [listing.title])
+        if town is not None:
+            listing.municipality = town.code
+            changed += 1
+    return changed

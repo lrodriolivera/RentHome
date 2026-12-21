@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from ..fetch import Fetcher
 from ..netguard import is_public_url
-from . import ai_listings, discovery, rural
+from . import ai_listings, discovery, nearby, rural
 from .agency_finder import AgencyFinder
 from .ai import LLM
 from .crawl_service import CrawlResult, crawl_agency
@@ -232,13 +232,15 @@ class CrawlWorker:
                 return
             search.status, search.error = "running", ""
             area, town = search.area, search.town
+            point = nearby.coordinates().get(search.town_code) if search.town_code else None
             db.commit()
         status, error, result = "done", "", None
         if self.llm is None:
             status, error = "failed", "La IA local no está configurada."
         else:
             try:
-                result = discovery.run_town(self._factory, self.llm, fetcher, area, town, self.finder)
+                around = {"point": point} if point else {}
+                result = discovery.run_town(self._factory, self.llm, fetcher, area, town, self.finder, **around)
             except discovery.LLMUnavailable as exc:
                 status, error = "failed", f"IA no disponible: {exc}"
             except Exception as exc:

@@ -83,6 +83,7 @@ class TownRow:
     town: territory.Municipality
     listings: int
     programs: int
+    nearby: int = 0       # pisos en otros municipios a menos de 25 km
 
     @property
     def offers(self) -> int:

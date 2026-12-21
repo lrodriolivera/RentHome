@@ -317,6 +317,7 @@ class TownSearch(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     area: Mapped[str] = mapped_column(String(20))
     town: Mapped[str] = mapped_column(String(80))
+    town_code: Mapped[str | None] = mapped_column(String(5), nullable=True, index=True)  # si se lanzó desde la ficha del municipio
     status: Mapped[str] = mapped_column(String(10), default="queued", index=True)  # queued | running | done | failed
     suggested: Mapped[int] = mapped_column(Integer, default=0)   # webs encontradas (OSM + búsqueda web)
     analysed: Mapped[int] = mapped_column(Integer, default=0)    # nuevas que se visitaron

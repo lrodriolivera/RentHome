@@ -189,3 +189,22 @@ document.addEventListener("click", async (event) => {
   window.addEventListener("pageshow", close);
   document.querySelector(".rail .nav")?.addEventListener("click", (event) => { if (event.target.closest("a")) close(); });
 })();
+
+// «Volver»: lleva a la página desde la que se llegó (con sus filtros), no solo al inicio de la sección.
+// Se guarda el recorrido de esta pestaña; guardar o enviar un formulario no cuenta como página nueva.
+(() => {
+  const KEY = "renthome-recorrido";
+  const MAX_TRAIL = 30;
+  const here = window.location.pathname + window.location.search;
+  let trail = [];
+  try { trail = JSON.parse(window.sessionStorage.getItem(KEY) || "[]"); } catch (error) { trail = []; }
+  if (!Array.isArray(trail)) trail = [];
+  const seen = trail.lastIndexOf(here);
+  trail = seen >= 0 ? trail.slice(0, seen + 1) : [...trail, here].slice(-MAX_TRAIL);
+  try { window.sessionStorage.setItem(KEY, JSON.stringify(trail)); } catch (error) { /* modo privado */ }
+  const link = document.querySelector("[data-back]");
+  if (!link) return;
+  const path = window.location.pathname;
+  const previous = trail.slice(0, -1).reverse().find((url) => url.split("?")[0] !== path);
+  if (previous && previous.startsWith("/") && !previous.startsWith("//")) link.setAttribute("href", previous);
+})();

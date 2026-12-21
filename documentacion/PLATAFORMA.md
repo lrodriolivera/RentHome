@@ -45,6 +45,18 @@ En cualquier lista de municipios (Municipios, Cerca de mí) y en la ficha de cad
 - Si en el pueblo (1,5 km) falta supermercado, farmacia, centro de salud, colegio o tren, se busca el más
   cercano a 10 km y, si no, a 30 km. Las distancias son en línea recta.
 
+### Más pisos en la ficha de un municipio
+
+Los pisos salen solo de las webs de inmobiliarias que sigue la plataforma, así que un municipio sin inmobiliaria seguida no tiene anuncios propios. Para que la ficha no se quede vacía:
+
+- **Municipio de los anuncios de las zonas de origen.** En las islas y Barcelona se detectan barrios y núcleos («Talamanca», «Santa Ponsa», «Gràcia») que no son municipios. `geo.town_of` dice a qué municipio del INE pertenece cada uno; se aplica al rastrear y, al arrancar, `geo.backfill` lo asigna a los anuncios antiguos que solo tenían localidad.
+- **Pisos cerca.** La ficha enseña los anuncios de otros municipios a menos de 25 km (50 km si no hay ninguno), con la distancia entre centros de municipio (`nearby.around_town`). En la lista de municipios, los que no tienen anuncios propios muestran «n pisos cerca» (`nearby.counts_around`).
+- **Buscar inmobiliarias alrededor** (solo administrador). El botón de la ficha encola una búsqueda (`POST /municipios/{código}/buscar-inmobiliarias`, tabla `town_searches` con `town_code`) que usa las coordenadas del municipio: OpenStreetMap y Geoapify en 25 km a la redonda (50 km si no aparece ninguna), sin geocodificar el nombre. Analiza hasta 10 webs nuevas cada vez y deja las que se pueden rastrear en «Candidatas», pendientes de aprobación. Como mucho hay 3 búsquedas en cola.
+
+### Enlace «Volver»
+
+Todas las páginas que no son una sección del menú llevan arriba un enlace «Volver» (en `base.html`). Sin JavaScript lleva a la sección (`/municipios`, `/pisos`…). Con JavaScript, `app.js` guarda en `sessionStorage` el recorrido de la pestaña y lo apunta a la página anterior con sus filtros; guardar o enviar un formulario en la misma página no cuenta como página nueva. Es necesario en la app instalada en el móvil, que no tiene botón de atrás del navegador.
+
 ### Entrar con huella o rostro
 
 En **Cuenta → Entrar con huella o rostro** cada usuario activa el lector biométrico de su móvil

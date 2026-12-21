@@ -371,7 +371,7 @@ details.wa-send .confirm-body { max-width: 26rem; }
 .area-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 0.75rem; }
 .area-gallery figure { margin: 0; display: flex; flex-direction: column; gap: 0.3rem; }
 .area-gallery figure:first-child { grid-column: span 2; grid-row: span 2; }
-.area-gallery img { width: 100%; height: 100%; min-height: 9rem; object-fit: cover; border-radius: var(--radius-sm); background: var(--sunken); transition: transform var(--duration-fast, 150ms) ease-out; }
+.area-gallery img { width: 100%; height: 100%; min-height: 9rem; object-fit: cover; border-radius: var(--radius-sm); background: var(--sunken); transition: transform var(--fast) ease-out; }
 .area-gallery a:hover img, .area-gallery a:focus-visible img { transform: scale(1.015); }
 .area-gallery figcaption { font-size: var(--text-xs); color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .area-story { display: flex; flex-direction: column; gap: 1.5rem; }
@@ -583,3 +583,14 @@ section[id] { scroll-margin-top: 5rem; }
   .town-actions { justify-content: space-between; padding: 0 1.2rem 0.85rem; }
   .town-actions > :only-child { margin-left: auto; }
 }
+
+/* ---------- volver, pisos cercanos y búsqueda de inmobiliarias ---------- */
+.back-link { display: flex; width: fit-content; align-items: center; gap: 0.4rem; min-height: 2.75rem; margin: -0.5rem 0 0.35rem -0.35rem;
+  padding: 0 0.7rem 0 0.35rem; border-radius: 999px; font-size: var(--text-sm); font-weight: 650; color: var(--ink-soft);
+  text-decoration: none; transition: background-color var(--fast), color var(--fast); }
+.back-link .icon { width: 1.15rem; height: 1.15rem; transition: transform var(--fast); }
+.back-link:hover, .back-link:focus-visible { background: var(--sunken); color: var(--ink); }
+.back-link:hover .icon { transform: translateX(-2px); }
+.badge.soft { background: transparent; box-shadow: inset 0 0 0 1px currentColor; color: var(--ink-soft); font-weight: 600; }
+h2 .count { font-size: var(--text-sm); font-weight: 650; color: var(--ink-soft); margin-left: 0.25rem; }
+.agency-search form { margin: 0; }

@@ -313,9 +313,9 @@ def run(factory: sessionmaker[Session], llm: LLM, fetcher, areas: list[str], fin
 
 
 def run_town(factory: sessionmaker[Session], llm: LLM, fetcher, area: str, town: str, finder,
-             limit: int = TOWN_LIMIT) -> TownResult:
+             limit: int = TOWN_LIMIT, point: tuple[float, float] | None = None) -> TownResult:
     """Busca inmobiliarias de una ciudad concreta. LLMUnavailable se propaga a quien llama."""
-    found = finder.find(area, town)
+    found = finder.find(area, town, point) if point else finder.find(area, town)
     analysed, viable = _analyse_new(factory, llm, fetcher, found.sites, area, limit, town)
     log.info("Descubrimiento en %s (%s): %d webs, %d analizadas, %d viables",
              town, area, len(found.sites), analysed, viable)

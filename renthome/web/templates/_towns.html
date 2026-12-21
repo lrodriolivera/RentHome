@@ -14,7 +14,8 @@
     <span class="town-offers">
       {% if r.listings %}<span class="badge">{{ r.listings }} {{ "piso" if r.listings == 1 else "pisos" }}</span>{% endif %}
       {% if r.programs %}<span class="badge ok">{{ r.programs }} {{ "oportunidad" if r.programs == 1 else "oportunidades" }}</span>{% endif %}
-      {% if not r.offers %}<span class="muted small">sin ofertas ahora</span>{% endif %}
+      {% if not r.listings and r.nearby %}<span class="badge soft">{{ r.nearby }} {{ "piso" if r.nearby == 1 else "pisos" }} cerca</span>
+      {% elif not r.offers %}<span class="muted small">sin ofertas ahora</span>{% endif %}
     </span>
   </a>
   {% if saved_towns is defined %}<div class="town-actions">
