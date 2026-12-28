@@ -30,7 +30,7 @@
     1500
    ]
   ],
-  "last_seen": "2026-12-21",
+  "last_seen": "2026-12-28",
   "active": true
  },
  {
@@ -66,72 +66,8 @@
     1700
    ]
   ],
-  "last_seen": "2026-12-21",
+  "last_seen": "2026-12-28",
   "active": true
- },
- {
-  "active": true,
-  "agency_web": "https://www.roxire.com",
-  "annual_price": null,
-  "bedrooms": 2,
-  "first_matched": "2026-11-15",
-  "first_seen": "2026-11-15",
-  "id": "c4912ba8c844",
-  "image": "https://images.egorealestate.com/Z1280x960/OAYES/S5/C9364/P25418525/Tphoto/ID1ddb8301-0000-0500-0000-00001a174115.jpg?a=aae83528-4923-d5632-3934e-1295418525387902316843",
-  "last_seen": "2026-11-16",
-  "location": "Cala de Bou",
-  "matches": true,
-  "notes": [
-   "sección de alquiler anual de la inmobiliaria"
-  ],
-  "operation": "rent",
-  "price": 1800,
-  "price_history": [
-   [
-    "2026-11-15",
-    1800
-   ]
-  ],
-  "score": 102,
-  "snippet": "politica de cookies | | | gestionar datos | crm y paginas inmobiliarias por ego real estate | atencion: este sitio web utiliza cookies. puede aceptar o rechazar nuestras cookies haciendo clic en los botones a continuacion. un rechazo no limitara su experiencia como visitan",
-  "source": "Roxire",
-  "status": "available",
-  "term": "unknown",
-  "term_keywords": [],
-  "title": "Piso. Cala de Bou. Vistas mar 2 habitaciones parking piscina",
-  "url": "https://www.roxire.com/detalles-del-inmueble/piso-cala-de-bou-vistas-mar-2-habitaciones-parking-piscina/21576472"
- },
- {
-  "active": true,
-  "agency_web": "https://www.roxire.com",
-  "annual_price": null,
-  "bedrooms": 2,
-  "first_matched": "2026-11-15",
-  "first_seen": "2026-11-15",
-  "id": "ebfbe197826a",
-  "image": "https://images.egorealestate.com/Z1280x960/OAYES/S5/C9364/P30003328/Tphoto/ID80d0c901-0000-0500-0000-00001aba05fd.jpg?a=8ceff6e0-97d2-a2617-3431c-0300033284267902395820",
-  "last_seen": "2026-11-16",
-  "location": "Sant Antoni",
-  "matches": true,
-  "notes": [
-   "sección de alquiler anual de la inmobiliaria"
-  ],
-  "operation": "rent",
-  "price": 1800,
-  "price_history": [
-   [
-    "2026-11-15",
-    1800
-   ]
-  ],
-  "score": 102,
-  "snippet": "politica de cookies | | | gestionar datos | crm y paginas inmobiliarias por ego real estate | atencion: este sitio web utiliza cookies. puede aceptar o rechazar nuestras cookies haciendo clic en los botones a continuacion. un rechazo no limitara su experiencia como visitan",
-  "source": "Roxire",
-  "status": "available",
-  "term": "unknown",
-  "term_keywords": [],
-  "title": "Piso vistas mar San Antonio de Portmany 2 habitaciones 2 baños",
-  "url": "https://www.roxire.com/detalles-del-inmueble/piso-vistas-mar-san-antonio-de-portmany-2-habitaciones-2-banos/25738023"
  },
  {
   "url": "https://www.ibizavende.com/en_GB/property/3004",
@@ -170,7 +106,7 @@
     2000
    ]
   ],
-  "last_seen": "2026-12-21",
+  "last_seen": "2026-12-28",
   "active": true
  },
  {
@@ -206,7 +142,7 @@
     1250
    ]
   ],
-  "last_seen": "2026-12-21",
+  "last_seen": "2026-12-28",
   "active": true
  },
  {
@@ -238,7 +174,7 @@
     1400
    ]
   ],
-  "last_seen": "2026-12-21",
+  "last_seen": "2026-12-28",
   "active": true
  },
  {
@@ -271,7 +207,7 @@
     1500
    ]
   ],
-  "last_seen": "2026-12-21",
+  "last_seen": "2026-12-28",
   "active": true
  },
  {
@@ -303,40 +239,40 @@
     1700
    ]
   ],
-  "last_seen": "2026-12-21",
+  "last_seen": "2026-12-28",
   "active": true
  },
  {
-  "active": true,
-  "agency_web": "https://www.roxire.com",
+  "url": "https://www.roxire.com/detalles-del-inmueble/apartamento-centro-san-antonio-de-portmany-1-habitacion-1-bano/25975620",
+  "source": "Roxire",
+  "title": "APARTAMENTO CENTRO SAN ANTONIO DE PORTMANY 1 HABITACIÓN 1 BAÑO",
+  "price": 1300,
   "annual_price": null,
   "bedrooms": 1,
-  "first_matched": "2026-11-15",
-  "first_seen": "2026-11-15",
-  "id": "8a3ef8f03ef0",
-  "image": "https://images.egorealestate.com/Z1280x960/OAYES/S5/C9364/P31344632/Tphoto/IDf847de01-0000-0500-0000-00001ac409ee.jpg?a=8675d746-903f-e9428-3188a-9762313446325902393404",
-  "last_seen": "2026-11-16",
   "location": "Sant Antoni",
+  "term": "unknown",
+  "term_keywords": [],
+  "status": "available",
+  "operation": "rent",
+  "image": "https://images.egorealestate.com/Z1280x960/OAYES/S5/C9364/P30314401/Tphoto/IDa18fce01-0000-0500-0000-0000199a02d3.jpg?a=eb0203a6-1c48-c0314-4431c-5340159764741825921822",
+  "snippet": "politica de cookies | | | gestionar datos | crm y paginas inmobiliarias por ego real estate | atencion: este sitio web utiliza cookies. puede aceptar o rechazar nuestras cookies haciendo clic en los botones a continuacion. un rechazo no limitara su experiencia como visitan",
   "matches": true,
   "notes": [
    "sección de alquiler anual de la inmobiliaria"
   ],
-  "operation": "rent",
-  "price": 1300,
+  "score": 67,
+  "agency_web": "https://www.roxire.com",
+  "id": "27b5483c600a",
+  "first_seen": "2026-12-28",
+  "first_matched": "2026-12-28",
   "price_history": [
    [
-    "2026-11-15",
+    "2026-12-28",
     1300
    ]
   ],
-  "score": 67,
-  "snippet": "politica de cookies | | | gestionar datos | crm y paginas inmobiliarias por ego real estate | atencion: este sitio web utiliza cookies. puede aceptar o rechazar nuestras cookies haciendo clic en los botones a continuacion. un rechazo no limitara su experiencia como visitan",
-  "source": "Roxire",
-  "status": "available",
-  "term": "unknown",
-  "term_keywords": [],
-  "title": "PLANTA BAJA REFORMADA 1HABITACIÓN 5MINUTOS DE LA PLAYA SAN ANTONIO",
-  "url": "https://www.roxire.com/detalles-del-inmueble/planta-baja-reformada-1habitacion-5minutos-de-la-playa-san-antonio/26904235"
+  "last_seen": "2026-12-28",
+  "active": true
  },
  {
   "url": "https://www.living-in-ibiza.com/es/0__892_93_3_/santa-eularia-des-riu-acogedor-apartamento-con-piscina-comunitaria-en-alquiler-anual-alquiler-de-larga-duracion-amueblado-santa-eularia-des-riu-ibiza.html",
@@ -369,7 +305,7 @@
     1900
    ]
   ],
-  "last_seen": "2026-12-21",
+  "last_seen": "2026-12-28",
   "active": true
  },
  {
@@ -406,14 +342,14 @@
     1800
    ]
   ],
-  "last_seen": "2026-12-21",
+  "last_seen": "2026-12-28",
   "active": true
  },
  {
   "url": "https://www.ibizavende.com/en_GB/property/1142",
   "source": "Ibiza Vende",
   "title": "Beautiful new apartment in Chueca, center of Madrid",
-  "price": 1950,
+  "price": 1900,
   "annual_price": null,
   "bedrooms": 1,
   "location": null,
@@ -422,12 +358,12 @@
   "status": "available",
   "operation": "rent",
   "image": "https://media.mobiliagestion.es/Portals/inmoibizavende/Images/1142/8133118.jpg",
-  "snippet": "544 081 | info@ibizavende.com | ref: | 1142 | madrid | chueca | 660,000 | € | 1,950 | €/month | beautiful new apartment in chueca, center of madrid | 1 | rooms | 1 | bathrooms | 0 | garage | 55 | m2 | no agencies, please. please contact us via email; we are unable to handle inqu",
+  "snippet": "544 081 | info@ibizavende.com | ref: | 1142 | madrid | chueca | 660,000 | € | 1,900 | €/month | beautiful new apartment in chueca, center of madrid | 1 | rooms | 1 | bathrooms | 0 | garage | 55 | m2 | no agencies, please. please contact us via email; we are unable to handle inqu",
   "matches": true,
   "notes": [
    "sección de alquiler anual de la inmobiliaria"
   ],
-  "score": 60,
+  "score": 61,
   "agency_web": "https://www.ibizavende.com",
   "id": "02d0bb1b5ac1",
   "first_seen": "2026-12-17",
@@ -440,9 +376,13 @@
    [
     "2026-12-21",
     1950
+   ],
+   [
+    "2026-12-28",
+    1900
    ]
   ],
-  "last_seen": "2026-12-21",
+  "last_seen": "2026-12-28",
   "active": true
  }
 ]

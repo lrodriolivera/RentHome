@@ -1,19 +1,19 @@
 # 🏠 RentHome Ibiza – alquiler anual en inmobiliarias locales
 
-Última revisión: **2026-12-21** · Criterios: alquiler anual, ≤ 2000 €/mes, preferiblemente 2 habitaciones · 13 anuncios activos cumplen los criterios.
+Última revisión: **2026-12-28** · Criterios: alquiler anual, ≤ 2000 €/mes, preferiblemente 2 habitaciones · 11 anuncios activos cumplen los criterios.
 
-## 🆕 Nuevos en esta revisión (0)
+## 🆕 Nuevos en esta revisión (1)
 
-_No hay anuncios nuevos esta semana._
+| Inmueble | Precio | Hab. | Zona | Inmobiliaria | Visto desde | Notas |
+|---|---|---|---|---|---|---|
+| [APARTAMENTO CENTRO SAN ANTONIO DE PORTMANY 1 HABITACIÓN 1 BAÑO](https://www.roxire.com/detalles-del-inmueble/apartamento-centro-san-antonio-de-portmany-1-habitacion-1-bano/25975620) | 1.300 €/mes | 1 hab. | Sant Antoni | Roxire | 2026-12-28 | sección de alquiler anual de la inmobiliaria |
 
-## ⭐ 2 habitaciones (5)
+## ⭐ 2 habitaciones (3)
 
 | Inmueble | Precio | Hab. | Zona | Inmobiliaria | Visto desde | Notas |
 |---|---|---|---|---|---|---|
 | [Estupendo Apartamento en Cala Llonga](https://www.inmonlineibiza.com/inmueble/113) | 1.500 €/mes | 2 hab. | Cala Llonga | Inmonline Ibiza | 2026-11-15 |  |
 | [Flat in Cala Tarida with views of the sea and Es Vedrá](https://www.ibizavende.com/en_GB/property/4591) | 1.700 €/mes | 2 hab. | Cala Tarida | Ibiza Vende | 2026-11-15 |  |
-| [Piso. Cala de Bou. Vistas mar 2 habitaciones parking piscina](https://www.roxire.com/detalles-del-inmueble/piso-cala-de-bou-vistas-mar-2-habitaciones-parking-piscina/21576472) | 1.800 €/mes | 2 hab. | Cala de Bou | Roxire | 2026-11-15 | sección de alquiler anual de la inmobiliaria |
-| [Piso vistas mar San Antonio de Portmany 2 habitaciones 2 baños](https://www.roxire.com/detalles-del-inmueble/piso-vistas-mar-san-antonio-de-portmany-2-habitaciones-2-banos/25738023) | 1.800 €/mes | 2 hab. | Sant Antoni | Roxire | 2026-11-15 | sección de alquiler anual de la inmobiliaria |
 | [Charming apartment in Portinatx with stunning sea views and sunsets](https://www.ibizavende.com/en_GB/property/3004) | 2.000 €/mes | 2 hab. | Portinatx | Ibiza Vende | 2026-12-17 | ⚠️ menciona anual y temporada: confirmar contrato |
 
 ## Otras opciones (8)
@@ -24,25 +24,22 @@ _No hay anuncios nuevos esta semana._
 | [Charming apartment 300m from the village of Sant Joan](https://www.ibizavende.com/en_GB/property/4754) | 1.400 €/mes | 1 hab. | Sant Joan | Ibiza Vende | 2026-11-15 |  |
 | [Penthouse with terrace and stunning sea views in Cala Leña](https://www.ibizavende.com/en_GB/property/5138) | 1.500 €/mes | 1 hab. | Santa Eulària | Ibiza Vende | 2026-12-17 |  |
 | [Long-term rental: one-bedroom apartment with terrace and pool in Siesta, Santa Eulària (Ib](https://www.lovetoliveibiza.com/property/long-term-rental-one-bedroom-apartment-with-terrace-and-pool-in-siesta-santa-eularia-ibiza-a426/) | 1.700 €/mes | 1 hab. | Siesta | Love to Live Ibiza | 2026-12-17 |  |
-| [PLANTA BAJA REFORMADA 1HABITACIÓN 5MINUTOS DE LA PLAYA SAN ANTONIO](https://www.roxire.com/detalles-del-inmueble/planta-baja-reformada-1habitacion-5minutos-de-la-playa-san-antonio/26904235) | 1.300 €/mes | 1 hab. | Sant Antoni | Roxire | 2026-11-15 | sección de alquiler anual de la inmobiliaria |
+| [APARTAMENTO CENTRO SAN ANTONIO DE PORTMANY 1 HABITACIÓN 1 BAÑO](https://www.roxire.com/detalles-del-inmueble/apartamento-centro-san-antonio-de-portmany-1-habitacion-1-bano/25975620) | 1.300 €/mes | 1 hab. | Sant Antoni | Roxire | 2026-12-28 | sección de alquiler anual de la inmobiliaria |
 | [Santa Eularia des Riu: Acogedor apartamento con piscina comunitaria en alquiler anual ALQU](https://www.living-in-ibiza.com/es/0__892_93_3_/santa-eularia-des-riu-acogedor-apartamento-con-piscina-comunitaria-en-alquiler-anual-alquiler-de-larga-duracion-amueblado-santa-eularia-des-riu-ibiza.html) | 1.900 €/mes | 1 hab. | Santa Eulària | Living in Ibiza | 2026-11-15 |  |
 | [Cozy apartment in the heart of Ibiza with a parking space](https://www.ibizavende.com/en_GB/property/5051) | 1.800 €/mes | 1 hab. | Eivissa | Ibiza Vende | 2026-11-15 | ⚠️ menciona anual y temporada: confirmar contrato |
-| [Beautiful new apartment in Chueca, center of Madrid](https://www.ibizavende.com/en_GB/property/1142) | 1.950 €/mes | 1 hab. | Ibiza | Ibiza Vende | 2026-12-17 | sección de alquiler anual de la inmobiliaria |
+| [Beautiful new apartment in Chueca, center of Madrid](https://www.ibizavende.com/en_GB/property/1142) | 1.900 €/mes | 1 hab. | Ibiza | Ibiza Vende | 2026-12-17 | sección de alquiler anual de la inmobiliaria |
 
 ## 📉 Bajadas de precio
 
 | Inmueble | Precio | Hab. | Zona | Inmobiliaria | Visto desde | Notas |
 |---|---|---|---|---|---|---|
-| [Beautiful new apartment in Chueca, center of Madrid](https://www.ibizavende.com/en_GB/property/1142) | 1.950 €/mes | 1 hab. | Ibiza | Ibiza Vende | 2026-12-17 | sección de alquiler anual de la inmobiliaria |
-| [Flat in Cala Tarida with views of the sea and Es Vedrá](https://www.ibizavende.com/en_GB/property/4591) | 1.700 €/mes | 2 hab. | Cala Tarida | Ibiza Vende | 2026-11-15 |  |
+| [Beautiful new apartment in Chueca, center of Madrid](https://www.ibizavende.com/en_GB/property/1142) | 1.900 €/mes | 1 hab. | Ibiza | Ibiza Vende | 2026-12-17 | sección de alquiler anual de la inmobiliaria |
 
-## Ya no aparecen (1)
+## Ya no aparecen (3)
 
-- ~~Apartment Bou Beach~~ (Long Term Rental Ibiza)
-
-## ⚠️ Avisos del rastreador
-
-- Roxire: no se encontraron fichas (¿cambió la web?)
+- ~~PLANTA BAJA REFORMADA 1HABITACIÓN 5MINUTOS DE LA PLAYA SAN ANTONIO~~ (Roxire)
+- ~~Piso. Cala de Bou. Vistas mar 2 habitaciones parking piscina~~ (Roxire)
+- ~~Piso vistas mar San Antonio de Portmany 2 habitaciones 2 baños~~ (Roxire)
 
 ---
 Generado automáticamente por RentHome Ibiza. Confirma siempre con la inmobiliaria el tipo de contrato y la disponibilidad.

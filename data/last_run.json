@@ -1,19 +1,20 @@
 {
- "date": "2026-12-21",
- "scanned": 470,
- "matching": 10,
- "new": [],
+ "date": "2026-12-28",
+ "scanned": 493,
+ "matching": 11,
+ "new": [
+  "27b5483c600a"
+ ],
  "price_drops": [
-  "02d0bb1b5ac1",
-  "644ec0bda5de"
+  "02d0bb1b5ac1"
  ],
  "back": [],
  "gone": [
-  "79e4d834b8a7"
+  "8a3ef8f03ef0",
+  "c4912ba8c844",
+  "ebfbe197826a"
  ],
- "errors": [
-  "Roxire: no se encontraron fichas (¿cambió la web?)"
- ],
+ "errors": [],
  "sources_ok": [
   "Ibiza Domo",
   "Ibiza Services",
@@ -24,6 +25,7 @@
   "Love to Live Ibiza",
   "Mondialité Ibiza",
   "Rentals Ibiza",
+  "Roxire",
   "Summum Ibiza",
   "Villa Contact"
  ],
