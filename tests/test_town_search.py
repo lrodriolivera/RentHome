@@ -55,3 +55,31 @@ def test_town_page_flow(app):
     assert response.status_code == 303 and response.headers["location"] == "/municipios/44021"
     assert "dos letras" in client.get("/municipios?q=a").text
     assert "Explora por comunidad" in client.get("/municipios").text
+
+
+def test_town_options_need_one_province_and_follow_the_filters():
+    assert town_search.town_options(town_search.read({}), {}, {}) == []
+    assert town_search.town_options(town_search.read({"comunidad": "aragon"}), {}, {}) == []   # tres provincias
+    rows = town_search.town_options(town_search.read({"provincia": "44", "orden": "grandes", "q": "san"}), {}, {})
+    names = [territory.norm(r.town.name) for r in rows]
+    assert names == sorted(names) and {r.town.province for r in rows} == {"44"}
+    assert "44021" in {r.town.code for r in rows}                  # el texto y el orden no cuentan
+    small = town_search.town_options(town_search.read({"provincia": "44", "habitantes": "1000"}), {}, {})
+    assert small and len(small) < len(rows) and all(r.town.population < 1000 for r in small)
+    madrid = town_search.town_options(town_search.read({"comunidad": "madrid"}), {}, {})
+    assert madrid and {r.town.province for r in madrid} == {"28"}  # comunidad de una sola provincia
+
+
+def test_town_selector_replaces_the_text_box(app):
+    add_user(app, "s@example.org", areas="ibiza")
+    client = login(app, "s@example.org")
+    home = client.get("/municipios").text
+    assert 'name="q"' not in home and 'name="municipio"' in home
+    assert "Elige antes una provincia" in home
+    page = client.get("/municipios?provincia=44").text
+    assert '<option value="44021">Allepuz</option>' in page
+    response = client.get("/municipios?provincia=44&municipio=44021", follow_redirects=False)
+    assert response.status_code == 303 and response.headers["location"] == "/municipios/44021"
+    # un municipio de otra provincia (se cambió la provincia con el anterior aún elegido) no redirige
+    assert client.get("/municipios?provincia=50&municipio=44021", follow_redirects=False).status_code == 200
+    assert client.get("/municipios?provincia=44&municipio=xx", follow_redirects=False).status_code == 200

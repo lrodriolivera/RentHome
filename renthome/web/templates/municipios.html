@@ -10,20 +10,12 @@
 <header class="page-head">
   <p class="eyebrow">Municipios</p>
   <h1>Encuentra tu pueblo.</h1>
-  <p>Busca entre los 8.132 municipios de España y mira qué pisos, viviendas municipales y ayudas tiene cada uno.</p>
+  <p>Elige comunidad, provincia y municipio entre los 8.132 de España y mira qué pisos, viviendas municipales y ayudas tiene cada uno.</p>
 </header>
 {{ flashes() }}
 
 <form class="finder" method="get" action="/municipios" role="search" data-autosubmit>
-  <div class="finder-search">
-    <label class="sr-only" for="m-q">Nombre del municipio</label>
-    <input id="m-q" name="q" type="search" value="{{ query.text }}" autocomplete="off" list="m-lista"
-           data-municipios data-single placeholder="Escribe un pueblo: Allepuz, Cangas, Sant Joan…">
-    <datalist id="m-lista"></datalist>
-    <button class="btn" type="submit">Buscar</button>
-    <a class="btn btn-ghost locate-btn" href="/cerca" data-locate>{{ pin() }}<span>Cerca de mí</span></a>
-  </div>
-  <div class="finder-filters">
+  <div class="finder-place">
     <div class="field"><label for="m-comunidad">Comunidad</label>
       <select id="m-comunidad" name="comunidad" data-region-select>
         <option value="">Toda España</option>
@@ -34,6 +26,19 @@
         <option value="">Todas</option>
         {% for code, name, region in province_options %}<option value="{{ code }}" data-region="{{ region }}"{% if query.province == code %} selected{% endif %}>{{ name }}</option>{% endfor %}
       </select></div>
+    <div class="field"><label for="m-municipio">Municipio</label>
+      <select id="m-municipio" name="municipio" data-transient{% if not town_options %} disabled{% endif %}>
+        {% if not town_province %}<option value="">Elige antes una provincia</option>
+        {% elif not town_options %}<option value="">Ninguno con estos filtros</option>
+        {% else %}<option value="">Elige un municipio ({{ town_options|length }})</option>
+        {% for row in town_options %}<option value="{{ row.town.code }}">{{ row.town.name }}{% if row.listings %} · {{ row.listings }} {{ "piso" if row.listings == 1 else "pisos" }}{% endif %}</option>{% endfor %}{% endif %}
+      </select></div>
+  </div>
+  <div class="finder-search">
+    <button class="btn" type="submit">Buscar</button>
+    <a class="btn btn-ghost locate-btn" href="/cerca" data-locate>{{ pin() }}<span>Cerca de mí</span></a>
+  </div>
+  <div class="finder-filters">
     <div class="field"><label for="m-hab">Tamaño</label>
       <select id="m-hab" name="habitantes">{% for k, v in catalog.POPULATION_LIMITS.items() %}<option value="{{ k }}"{% if (query.max_population or "")|string == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
     <div class="field"><label for="m-orden">Ordenar</label>

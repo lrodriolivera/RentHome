@@ -441,7 +441,11 @@ a.tag:hover { border-color: var(--accent); color: var(--accent); }
   transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
 .finder-search input[type="search"]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-wash); }
 .finder-search .btn { padding-inline: 1.6rem; font-size: var(--text-base); }
-.finder-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.9rem; align-items: end; }
+.finder-place { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; }
+.finder-place .field label { font-family: var(--font-display); font-weight: 650; }
+.finder-place select { padding: 0.85rem 1rem; font-size: var(--text-lg); border-width: 2px; }
+.finder-place select:disabled { opacity: 0.55; cursor: not-allowed; }
+.finder-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; align-items: end; }
 .finder-toggle { grid-column: 1 / -1; justify-self: start; }
 .finder-filters .field label { font-size: var(--text-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
 .finder-filters select { padding-block: 0.6rem; }
@@ -487,6 +491,7 @@ a.tag:hover { border-color: var(--accent); color: var(--accent); }
 }
 @media (max-width: 40rem) {
   .finder-search { flex-direction: column; }
+  .finder-place { grid-template-columns: 1fr; }
   .town-row { grid-template-columns: minmax(0, 1fr) auto; }
   .town-offers { grid-column: 1 / -1; justify-content: flex-start; }
   .town-offers .muted { display: none; }

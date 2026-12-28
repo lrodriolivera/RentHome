@@ -135,6 +135,22 @@ def find(query: TownQuery, listing_counts: Mapping[str, int], program_counts: Ma
     return sorted(rows, key=_SORT_KEYS[query.sort])
 
 
+def town_province(query: TownQuery) -> str:
+    """Provincia cuyos municipios se ofrecen en el desplegable: la elegida o la única de la comunidad."""
+    provinces = query.provinces() or set()
+    return next(iter(provinces)) if len(provinces) == 1 else ""
+
+
+def town_options(query: TownQuery, listing_counts: Mapping[str, int],
+                 program_counts: Mapping[str, int]) -> list[TownRow]:
+    """Municipios del desplegable: los de la provincia que cumplen los filtros (tamaño, 4G o 5G, con
+    ofertas), por orden alfabético. Vacío mientras no haya una sola provincia."""
+    province = town_province(query)
+    if not province:
+        return []
+    return find(replace(query, province=province, text="", sort="nombre"), listing_counts, program_counts)
+
+
 def page(rows: list[TownRow], number: int) -> tuple[list[TownRow], int, int]:
     """(filas de la página, página corregida, número de páginas)."""
     pages = max(1, -(-len(rows) // PAGE_SIZE))

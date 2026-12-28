@@ -156,7 +156,10 @@ def municipality_lookup(q: str = "", user: User = Depends(require_user)) -> list
 def towns(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     query = town_search.read(request.query_params, _wants_mobile(user))
     exact = territory.resolve(query.text) if "(" in query.text else None
-    if exact is not None:                  # elegido en el autocompletado: directo a su ficha
+    if exact is None:                      # elegido en el desplegable; se ignora si es de otra provincia
+        chosen = territory.get(request.query_params.get("municipio"))
+        exact = chosen if chosen and chosen.province == town_search.town_province(query) else None
+    if exact is not None:                  # directo a su ficha
         return RedirectResponse(f"/municipios/{exact.code}", status_code=303)
     listing_counts = dict(db.execute(select(Listing.municipality, func.count()).where(
         visible_listing(), Listing.municipality.is_not(None)).group_by(Listing.municipality)).all())
@@ -175,6 +178,8 @@ def towns(request: Request, user: User = Depends(require_user), db: Session = De
                   zone_search=_zone_status(db, areas) if user.is_admin and areas else None,
                   pages=pages, chips=town_search.summary(query), sorts=town_search.SORTS,
                   province_options=town_search.province_options(), highlights=active[:18],
+                  town_province=town_search.town_province(query),
+                  town_options=town_search.town_options(query, listing_counts, program_counts),
                   regions=town_search.regions_with_activity(active), urlencode=urlencode,
                   saved_towns={s.town_code for s in user.saved_towns},
                   back=request.url.path + (f"?{request.url.query}" if request.url.query else ""))

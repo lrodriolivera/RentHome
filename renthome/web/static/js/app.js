@@ -105,11 +105,20 @@ document.addEventListener("click", async (event) => {
       if (event.target.matches("select, input[type=checkbox], input[type=radio]")) {
         const page = form.querySelector("input[name=pagina]");
         if (page) page.remove();
+        // Un valor que lleva a otra página (el municipio elegido) no debe viajar con otro filtro:
+        // al volver atrás, el navegador lo deja marcado.
+        form.querySelectorAll("[data-transient]").forEach((field) => { if (field !== event.target) field.value = ""; });
         form.requestSubmit();
       }
     });
   });
 })();
+
+// Al volver atrás desde la ficha de un municipio, el navegador lo deja elegido en el desplegable y
+// no se podría volver a escoger el mismo: se vacía cada vez que se muestra la página.
+window.addEventListener("pageshow", () => {
+  document.querySelectorAll("select[data-transient]").forEach((field) => { field.value = ""; });
+});
 
 // «Cerca de mí»: pide la posición al GPS del móvil y abre /cerca con ella redondeada a dos
 // decimales (≈1 km). Sin JavaScript, el enlace lleva a /cerca, donde se puede elegir un pueblo.
