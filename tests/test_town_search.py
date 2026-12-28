@@ -83,3 +83,10 @@ def test_town_selector_replaces_the_text_box(app):
     # un municipio de otra provincia (se cambió la provincia con el anterior aún elegido) no redirige
     assert client.get("/municipios?provincia=50&municipio=44021", follow_redirects=False).status_code == 200
     assert client.get("/municipios?provincia=44&municipio=xx", follow_redirects=False).status_code == 200
+
+
+def test_balearic_towns_belong_to_their_island():
+    menorca = {t.name for t in territory.municipalities().values() if t.area == "menorca"}
+    assert menorca == {"Alaior", "Ciutadella de Menorca", "Ferreries", "Maó", "Es Mercadal", "Sant Lluís",
+                       "Es Castell", "Es Migjorn Gran"}
+    assert territory.get("07065").area == "mallorca"               # Vilafranca de Bonany

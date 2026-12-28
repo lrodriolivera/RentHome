@@ -65,7 +65,7 @@ LEGACY_AREAS: dict[str, tuple[str, str]] = {   # clave → (nombre, comunidad)
 }
 _IBIZA = {"07026", "07046", "07048", "07050", "07054"}
 _FORMENTERA = {"07024"}
-_MENORCA = {"07002", "07015", "07023", "07032", "07037", "07052", "07064", "07065"}
+_MENORCA = {"07002", "07015", "07023", "07032", "07037", "07052", "07064", "07902"}
 # Área Metropolitana de Barcelona (36 municipios) y las ciudades cercanas que ya cubría la plataforma
 _BCN_AREA_NAMES = {
     "badalona", "badia del valles", "barbera del valles", "begues", "castellbisbal", "castelldefels",
