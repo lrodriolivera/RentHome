@@ -2,7 +2,7 @@
 {% from "_macros.html" import csrf, flashes with context %}
 {% from "_towns.html" import save_town with context %}
 {% block title %}{{ town.name }}{% endblock %}
-{% block head %}{% if search_busy %}<meta http-equiv="refresh" content="20">{% endif %}{% endblock %}
+{% block head %}{% if search_busy or reading %}<meta http-equiv="refresh" content="20">{% endif %}{% endblock %}
 {% block content %}
 <header class="page-head">
   <p class="eyebrow"><a href="/municipios">Municipios</a> · {{ town.province_name }} · {{ region }}</p>
@@ -30,10 +30,15 @@
 {% macro listing_item(l, where="") %}<li><a href="/pisos/{{ l.id }}/contactar">{{ l.title }}</a> · {{ l.price|money if l.price else "precio a consultar" }}{% if l.bedrooms is not none %} · {{ l.bedrooms }} hab.{% endif %} · {{ l.agency.name }}{% if where %} · <span class="muted">{{ where }}</span>{% endif %}</li>{% endmacro %}
 <section class="stack">
   <h2>Pisos en alquiler{% if listings %} <span class="count">{{ listings|length }}</span>{% endif %}</h2>
+  {% if reading %}
+  <p class="notice" role="status">Buscando ahora en {{ reading }} {{ "inmobiliaria" if reading == 1 else "inmobiliarias" }} de la zona… Los pisos nuevos aparecerán aquí; esta página se actualiza sola.</p>
+  {% elif agencies %}
+  <p class="muted small">Se busca en {{ agencies|length }} {{ "inmobiliaria" if agencies|length == 1 else "inmobiliarias" }} de la zona ({{ agencies|map(attribute="name")|join(", ") }}).{% if last_read %} Última lectura: {{ last_read|datetime }}.{% endif %}</p>
+  {% endif %}
   {% if listings %}
   <ul class="plain">{% for l in listings %}{{ listing_item(l) }}{% endfor %}</ul>
   {% else %}
-  <p class="empty">Ahora mismo no hay ningún anuncio de alquiler en {{ town.name }} entre las inmobiliarias que sigue la plataforma.{% if agencies %} En su provincia seguimos {{ agencies|length }}: {{ agencies|map(attribute="name")|join(", ") }}.{% endif %}</p>
+  <p class="empty">Ahora mismo no hay ningún anuncio de alquiler en {{ town.name }} entre las inmobiliarias que sigue la plataforma.{% if not agencies %} Todavía no seguimos ninguna inmobiliaria en su zona.{% endif %}</p>
   {% endif %}
 </section>
 

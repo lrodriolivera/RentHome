@@ -36,6 +36,7 @@ from .models import (
 )
 from .routes_ai import read_draft, user_state
 from .routes_search import MAX_SAVED_SEARCHES, safe_next
+from .worker import USER_REFRESH_HOURS, pending_agency_ids
 
 router = APIRouter()
 MAX_ACTIVE_SEARCHES = 3      # búsquedas de inmobiliarias en cola a la vez
@@ -159,7 +160,8 @@ def towns(request: Request, user: User = Depends(require_user), db: Session = De
     if exact is None:                      # elegido en el desplegable; se ignora si es de otra provincia
         chosen = territory.get(request.query_params.get("municipio"))
         exact = chosen if chosen and chosen.province == town_search.town_province(query) else None
-    if exact is not None:                  # directo a su ficha
+    if exact is not None:                  # directo a su ficha, releyendo ya las inmobiliarias de la zona
+        request.app.state.worker.enqueue_stale(db, [exact.area], USER_REFRESH_HOURS, "user")
         return RedirectResponse(f"/municipios/{exact.code}", status_code=303)
     listing_counts = dict(db.execute(select(Listing.municipality, func.count()).where(
         visible_listing(), Listing.municipality.is_not(None)).group_by(Listing.municipality)).all())
@@ -267,6 +269,8 @@ def town_page(code: str, request: Request, user: User = Depends(require_user), d
     today = dt.date.today()
     rows = [(p, *programs.checks(p, user, town, today)) for p in related]
     agencies = [a for a in db.scalars(select(Agency).where(Agency.enabled)) if town.area in a.area_list]
+    reading = len(pending_agency_ids(db) & {a.id for a in agencies})
+    last_read = max((a.last_crawled_at for a in agencies if a.last_crawled_at), default=None)
     search = db.scalars(select(TownSearch).where(TownSearch.town_code == town.code)
                         .order_by(TownSearch.id.desc()).limit(1)).first() if user.is_admin else None
     return render(request, "municipio.html", user=user, town=town, region=catalog.REGIONS.get(town.region, ""),
@@ -275,6 +279,7 @@ def town_page(code: str, request: Request, user: User = Depends(require_user), d
                   around=nearby.around_town(db, town), agency_search=search, coverage=coverage.get(town.code),
                   coverage_date=coverage.DATA_DATE, needs_mobile=_wants_mobile(user),
                   search_busy=bool(search and search.status in ("queued", "running")),
+                  reading=reading, last_read=last_read,
                   search_radius_km=AROUND_RADIUS_M // 1000)
 
 
