@@ -1,4 +1,4 @@
-"""Cuenta → Agentes de IA: crear y revocar los tokens con los que un agente consulta RentHome."""
+"""Cuenta → Agentes de IA: crear y revocar los tokens con los que un agente usa RentHome."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -54,10 +54,13 @@ async def create(request: Request, user: User = Depends(require_user), db: Sessi
     if not security.verify_password(user.password_hash, str(form.get("password") or "")):
         limiter.record_failure(key)
         return page(request, user, settings, 403, error="La contraseña no es correcta.")
-    row, plain = access_tokens.issue(user, label, days)
+    can_write = forms.flag(form, "can_write")
+    row, plain = access_tokens.issue(user, label, days, can_write)
     user.access_tokens.append(row)
     db.flush()
-    audit(db, request, user.id, "agente_conectado", f"agente {row.id} · consentimiento {PRIVACY_VERSION}")
+    audit(db, request, user.id, "agente_conectado",
+          f"agente {row.id} · {'consulta, guarda y descarta' if can_write else 'solo consulta'}"
+          f" · consentimiento {PRIVACY_VERSION}")
     # se pinta en la respuesta y no con flash: los avisos viajan en la cookie, que va firmada pero no cifrada
     return page(request, user, settings, new_token=plain, new_label=label)
 
@@ -69,5 +72,5 @@ def revoke(token_id: int, request: Request, user: User = Depends(require_user), 
         raise HTTPException(status_code=404)
     audit(db, request, user.id, "agente_quitado", f"agente {row.id}")
     db.delete(row)
-    flash(request, "Acceso quitado. Ese agente ya no puede consultar RentHome.")
+    flash(request, "Acceso quitado. Ese agente ya no puede entrar en RentHome.")
     return RedirectResponse("/cuenta/agentes", status_code=303)

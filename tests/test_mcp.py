@@ -8,17 +8,19 @@ import re
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
 from renthome.web import access_tokens, agent_queries, security
 from renthome.web.app import create_app
 from renthome.web.config import PRIVACY_VERSION
-from renthome.web.mcp_server import CALLS_PER_WINDOW
+from renthome.web.mcp_server import CALLS_PER_WINDOW, CHANGES_PER_WINDOW
 from renthome.web.models import AccessToken, Agency, AuditLog, Program, User, UserListing, UserProgram, utcnow
 
 from .conftest import PASSWORD, add_agency, add_listing, add_user, csrf, db_session, login
 
 TOOLS = {"buscar_pisos", "ver_piso", "pisos_cerca", "buscar_municipios", "ver_municipio", "buscar_ayudas"}
+CHANGES = {"guardar_piso", "descartar_piso", "quitar_marca_piso"}
 IBIZA, ALLEPUZ = "07026", "44021"
 
 
@@ -28,9 +30,9 @@ def client(app):
         yield running
 
 
-def token_for(app, uid: int, days: int = 30, label: str = "Muse") -> str:
+def token_for(app, uid: int, days: int = 30, label: str = "Muse", can_write: bool = False) -> str:
     with db_session(app) as db:
-        row, plain = access_tokens.issue(db.get(User, uid), label, days)
+        row, plain = access_tokens.issue(db.get(User, uid), label, days, can_write)
         db.add(row)
         db.commit()
     return plain
@@ -100,7 +102,7 @@ def test_expired_token_and_disabled_account_are_rejected(app, client):
 
 def test_token_with_an_unknown_scope_is_rejected(app, client, token):
     with db_session(app) as db:
-        db.query(AccessToken).one().scope = "write"
+        db.query(AccessToken).one().scope = "admin"
         db.commit()
     assert rpc(client, token, "tools/list").status_code == 401
 
@@ -362,3 +364,147 @@ def test_busy_database_answers_json(app, client, token, monkeypatch):
     monkeypatch.setattr(access_tokens, "check", busy)
     response = rpc(client, token, "tools/list")
     assert response.status_code == 503 and "error" in response.json()
+
+
+# ---------- guardar y descartar pisos ----------
+
+def state_of(app, uid: int, lid: int) -> str | None:
+    with db_session(app) as db:
+        row = db.get(UserListing, (uid, lid))
+        return row.state if row else None
+
+
+@pytest.fixture()
+def writer(app):
+    uid = add_user(app, "w@example.org")
+    return uid, token_for(app, uid, can_write=True)
+
+
+def test_only_tokens_with_permission_see_and_use_the_changes(app, client, token, writer):
+    lid = add_listing(app, add_agency(app), "1")
+    tools = rpc(client, writer[1], "tools/list").json()["result"]["tools"]
+    assert {t["name"] for t in tools} == TOOLS | CHANGES
+    assert all(t["annotations"]["readOnlyHint"] is (t["name"] in TOOLS) for t in tools)
+    for name in CHANGES:
+        assert "error" in (body := rpc(client, token, "tools/call", {"name": name, "arguments": {"id": lid}}).json()) \
+            or body["result"]["isError"]
+    with db_session(app) as db:
+        assert db.query(UserListing).count() == 0
+
+
+def test_save_discard_and_undo(app, client, writer):
+    uid, token = writer
+    lid = add_listing(app, add_agency(app), "1")
+    for _ in range(2):      # repetirlo no falla ni duplica
+        assert data(client, token, "guardar_piso", id=lid)["estado"] == "guardado"
+    assert state_of(app, uid, lid) == "saved"
+    assert "Piso 1" in login(app, "w@example.org").get("/favoritos").text
+    assert data(client, token, "descartar_piso", id=lid)["estado"] == "descartado"
+    assert state_of(app, uid, lid) == "hidden"
+    assert data(client, token, "buscar_pisos", zona="Ibiza")["total"] == 0
+    assert data(client, token, "quitar_marca_piso", id=lid)["estado"] == "sin marcar"
+    assert state_of(app, uid, lid) is None
+    assert data(client, token, "buscar_pisos", zona="Ibiza")["total"] == 1
+    assert call(client, token, "quitar_marca_piso", id=lid)["isError"]
+
+
+def test_changes_do_not_touch_other_users(app, client, writer):
+    other = add_user(app, "b@example.org")
+    lid = add_listing(app, add_agency(app), "1")
+    with db_session(app) as db:
+        db.add(UserListing(user_id=other, listing_id=lid, state="saved"))
+        db.commit()
+    assert call(client, writer[1], "quitar_marca_piso", id=lid)["isError"]
+    data(client, writer[1], "descartar_piso", id=lid)
+    assert state_of(app, other, lid) == "saved"
+
+
+def test_unavailable_listing_can_only_be_unmarked(app, client, writer):
+    uid, token = writer
+    gone = add_listing(app, add_agency(app), "1", active=False)
+    for bad in (gone, 99999):
+        assert call(client, token, "guardar_piso", id=bad)["isError"]
+        assert call(client, token, "descartar_piso", id=bad)["isError"]
+    with db_session(app) as db:
+        db.add(UserListing(user_id=uid, listing_id=gone, state="saved"))
+        db.commit()
+    data(client, token, "quitar_marca_piso", id=gone)
+    assert state_of(app, uid, gone) is None
+
+
+@pytest.mark.parametrize("work", [{"draft_message_enc": b"x"}, {"contacted_at": dt.datetime(2026, 1, 1)}])
+def test_agent_never_deletes_a_draft_or_a_contact(app, client, writer, work):
+    uid, token = writer
+    lid = add_listing(app, add_agency(app), "1")
+    with db_session(app) as db:
+        db.add(UserListing(user_id=uid, listing_id=lid, state="saved", **work))
+        db.commit()
+    assert call(client, token, "quitar_marca_piso", id=lid)["isError"]
+    data(client, token, "descartar_piso", id=lid)
+    with db_session(app) as db:
+        row = db.get(UserListing, (uid, lid))
+        assert row.state == "hidden" and all(getattr(row, k) == v for k, v in work.items())
+    # y al recuperarlo desde la web tampoco se pierde
+    web = login(app, "w@example.org")
+    assert 'name="state" value="saved"' in web.get("/favoritos").text
+    web.post("/favoritos/restaurar-descartados", data={"csrf_token": csrf(web, "/favoritos")})
+    with db_session(app) as db:
+        row = db.get(UserListing, (uid, lid))
+        assert row.state == "saved" and all(getattr(row, k) == v for k, v in work.items())
+
+
+def test_discards_are_listed_and_recovered_one_by_one(app, client, writer):
+    uid, token = writer
+    agency = add_agency(app)
+    one, two = add_listing(app, agency, "1"), add_listing(app, agency, "2")
+    for lid in (one, two):
+        data(client, token, "descartar_piso", id=lid)
+    web = login(app, "w@example.org")
+    page = web.get("/favoritos").text
+    assert "Recuperar Piso 1" in page and "Recuperar Piso 2" in page
+    web.post(f"/pisos/{one}/estado", data={"state": "none", "next": "/favoritos", "csrf_token": csrf(web, "/favoritos")})
+    assert state_of(app, uid, one) is None and state_of(app, uid, two) == "hidden"
+
+
+def test_database_errors_do_not_carry_personal_values(app):
+    with db_session(app) as db, pytest.raises(Exception) as failure:
+        db.execute(text("INSERT INTO no_existe VALUES (:v)"), {"v": "dato-privado"})
+    assert "dato-privado" not in str(failure.value)
+
+
+def test_changes_have_their_own_limit_shared_by_the_tokens_of_a_person(app, client, writer):
+    uid, token = writer
+    lid = add_listing(app, add_agency(app), "1")
+    for _ in range(CHANGES_PER_WINDOW):
+        data(client, token, "guardar_piso", id=lid)
+    second = token_for(app, uid, can_write=True)
+    assert call(client, second, "descartar_piso", id=lid)["isError"]
+    assert state_of(app, uid, lid) == "saved"
+    assert data(client, second, "buscar_pisos", zona="Ibiza")["total"] == 1     # consultar sigue funcionando
+
+
+def test_change_log_does_not_say_which_listing(app, client, writer):
+    lid = add_listing(app, add_agency(app), "1")
+    data(client, writer[1], "guardar_piso", id=lid)
+    with db_session(app) as db:
+        entry = db.query(AuditLog).filter_by(action="agente_consulta").one()
+        assert entry.detail == f"agente {db.query(AccessToken).one().id}: guardar_piso"
+
+
+def test_database_failure_in_a_tool_does_not_leak_details(app, client, writer, monkeypatch):
+    def busy(*_args):
+        raise OperationalError("UPDATE secreto", {}, Exception("database is locked"))
+    monkeypatch.setattr("renthome.web.agent_actions.mark_listing", busy)
+    result = call(client, writer[1], "guardar_piso", id=1)
+    assert result["isError"] and "ocupado" in str(result) and "secreto" not in str(result)
+
+
+@pytest.mark.parametrize("extra,scope,shown", [({}, "read", "solo consulta"),
+                                               ({"can_write": "1"}, "write", "consulta, guarda y descarta")])
+def test_permission_is_opt_in_and_recorded(app, extra, scope, shown):
+    add_user(app, "a@example.org")
+    web = login(app, "a@example.org")
+    assert f"· {shown}</span>" in create(web, **extra).text
+    with db_session(app) as db:
+        assert db.query(AccessToken).one().scope == scope
+        assert f"· {shown} ·" in db.query(AuditLog).filter_by(action="agente_conectado").one().detail

@@ -17,10 +17,24 @@
 <p class="small muted">Con «Explorar la zona» ves cómo es cada pueblo: servicios, transporte, ocio, fotos y un resumen.</p>
 {% else %}<p class="empty">Aún no has guardado ningún municipio. Pulsa «☆ Guardar» en los que te gusten de <a href="/municipios">Municipios</a> o de <a href="/cerca">Cerca de mí</a>.</p>{% endif %}
 </section>
-{% if hidden_count %}
-<section class="row spread panel">
-  <span>Has descartado {{ hidden_count }} {{ "anuncio" if hidden_count == 1 else "anuncios" }}; no aparecen en tus búsquedas.</span>
-  <form method="post" action="/favoritos/restaurar-descartados">{{ csrf() }}<button class="btn btn-ghost btn-sm" type="submit">Volver a mostrarlos</button></form>
+{% if hidden %}
+<section class="stack" aria-labelledby="g-descartados">
+<div class="row spread"><h2 id="g-descartados">Descartados <span class="muted">({{ hidden|length }})</span></h2>
+  <form method="post" action="/favoritos/restaurar-descartados">{{ csrf() }}<button class="btn btn-ghost btn-small" type="submit">Recuperar todos</button></form></div>
+<p class="small muted">No aparecen en tus búsquedas. Los que tienen un borrador o ya contactaste vuelven a «Guardados».</p>
+<details><summary>Ver los descartados</summary>
+  <ul class="passkey-list">
+    {% for state, listing in hidden %}
+    <li>
+      <span class="passkey-device"><span><a href="{{ listing.url }}" target="_blank" rel="noopener noreferrer">{{ listing.title }}</a>
+        <span class="small muted">{{ listing.agency.name }}{% if listing.price %} · {{ listing.price }} €/mes{% endif %}{% if not listing.active %} · ya no está publicado{% endif %}</span></span></span>
+      <form method="post" action="/pisos/{{ listing.id }}/estado">{{ csrf() }}
+        <input type="hidden" name="state" value="{{ 'saved' if state.has_work else 'none' }}"><input type="hidden" name="next" value="/favoritos">
+        <button class="btn btn-ghost btn-small" type="submit" aria-label="Recuperar {{ listing.title }}">Recuperar</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+</details>
 </section>
 {% endif %}
 {% endblock %}

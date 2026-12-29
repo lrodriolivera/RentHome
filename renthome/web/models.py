@@ -65,14 +65,14 @@ class Passkey(Base):
 
 
 class AccessToken(Base):
-    """Token personal con el que un agente externo (Muse, Claude…) consulta RentHome por MCP. Solo lectura."""
+    """Token personal con el que un agente externo (Muse, Claude…) usa RentHome por MCP."""
     __tablename__ = "access_tokens"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)     # el token en claro no se guarda
     label: Mapped[str] = mapped_column(String(40))
-    scope: Mapped[str] = mapped_column(String(10), default="read")       # único permiso que existe hoy
+    scope: Mapped[str] = mapped_column(String(10), default="read")       # read | write
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
     expires_at: Mapped[dt.datetime] = mapped_column(DateTime)
     last_used_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
@@ -308,6 +308,11 @@ class UserListing(Base):
     fit_reason_enc: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     draft_message_enc: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     contacted_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+
+    @property
+    def has_work(self) -> bool:
+        """Tiene un borrador o ya se contactó: no se borra al deshacer un descarte."""
+        return bool(self.draft_message_enc or self.contacted_at)
 
 
 class AgencyCandidate(Base):

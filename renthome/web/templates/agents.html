@@ -3,7 +3,7 @@
 {% block title %}Agentes de IA{% endblock %}
 {% block content %}
 <header class="page-head"><p class="eyebrow">Cuenta</p><h1>Agentes de IA.</h1>
-  <p>Conecta Muse, Claude u otro agente para que consulte RentHome por ti. Solo puede consultar: no guarda, no envía y no cambia nada.</p></header>
+  <p>Conecta Muse, Claude u otro agente para que consulte RentHome por ti. Si le das permiso, también guarda y descarta pisos. Nunca envía mensajes.</p></header>
 {{ flashes(error) }}
 {% if new_token %}
 <section class="panel accent agent-new" aria-labelledby="nuevo-token">
@@ -23,7 +23,7 @@
     {% for t in user.access_tokens %}
     <li>
       <span class="passkey-device"><span><strong>{{ t.label }}</strong>
-        <span class="small muted">{% if t.expires_at <= now %}Caducó el {{ t.expires_at|date }}{% else %}Caduca el {{ t.expires_at|date }}{% endif %}{% if t.last_used_at %} · último uso {{ t.last_used_at|datetime }}{% else %} · sin usar todavía{% endif %}</span></span></span>
+        <span class="small muted">{% if t.expires_at <= now %}Caducó el {{ t.expires_at|date }}{% else %}Caduca el {{ t.expires_at|date }}{% endif %}{% if t.last_used_at %} · último uso {{ t.last_used_at|datetime }}{% else %} · sin usar todavía{% endif %} · {{ 'consulta, guarda y descarta' if t.scope == 'write' else 'solo consulta' }}</span></span></span>
       <form method="post" action="/cuenta/agentes/{{ t.id }}/revocar">{{ csrf() }}
         <button class="btn btn-ghost btn-small" type="submit" aria-label="Quitar {{ t.label }}">Quitar</button></form>
     </li>
@@ -39,10 +39,12 @@
       <input id="label" name="label" type="text" maxlength="40" required placeholder="Muse"></div>
     <div class="field"><label for="days">Caduca en</label>
       <select id="days" name="days">{% for value, text in durations.items() %}<option value="{{ value }}"{% if value == default_duration %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+    <div class="field wide"><label class="agent-consent"><input type="checkbox" name="can_write" value="1">
+      <span>También puede guardar y descartar pisos en mi nombre (opcional). En «Guardados» veré los descartados y podré recuperarlos.</span></label></div>
     <div class="field wide"><label for="agent-password">Tu contraseña, para confirmar que eres tú</label>
       <input id="agent-password" name="password" type="password" autocomplete="current-password" required></div>
     <div class="field wide"><label class="agent-consent"><input type="checkbox" name="consent" value="1" required>
-      <span>Acepto que el servicio que hay detrás de ese agente (en Muse, Meta) reciba lo que le pida buscar y los resultados. No recibe mi perfil ni mis documentos. <a href="/privacidad">Más información</a></span></label></div>
+      <span>Acepto que el servicio que hay detrás de ese agente (en Muse, Meta) reciba lo que le pida buscar, los resultados y, si le doy permiso, los pisos que le pida guardar o descartar. No recibe mi perfil ni mis documentos. <a href="/privacidad">Más información</a></span></label></div>
     <div class="field wide"><div><button class="btn" type="submit">Crear token</button></div></div>
   </form>
 </section>

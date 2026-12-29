@@ -96,11 +96,16 @@ Claude u otro agente consulte RentHome. Va en el mismo proceso que la web, así 
 | `buscar_pisos`, `ver_piso`, `pisos_cerca` | Pisos visibles, con enlace al anuncio original |
 | `buscar_municipios`, `ver_municipio` | Población, 4G, 5G y fibra, pisos y ayudas |
 | `buscar_ayudas` | Viviendas municipales, ayudas, ventajas fiscales y programas de acogida |
+| `guardar_piso`, `descartar_piso`, `quitar_marca_piso` | Solo con permiso: cambian la marca de un piso, la misma que en la web |
 
 - **Acceso**: cada usuario crea su token en **Cuenta → Agentes de IA** (contraseña, consentimiento y caducidad de 30 días,
   3 meses o 1 año; 5 como mucho). Se envía en `Authorization: Bearer`. No hay OAuth.
   Cambiar la contraseña o desactivar la cuenta borra todos sus tokens.
-- **Código**: `access_tokens.py` (tokens), `routes_agents.py` (pantalla), `agent_queries.py` (consultas y reglas de
+- **Permiso para guardar y descartar**: opcional, por token y desactivado por defecto (`scope` = `write`). No se amplía un
+  token ya creado: se crea otro. Sin permiso, el agente no ve esas herramientas. Hay un máximo de 30 cambios por hora y
+  persona. El agente no puede quitar un piso con borrador o ya contactado, ni ver la lista de guardados.
+  Los descartes se ven y se deshacen uno a uno en «Guardados»; al recuperar un piso no se pierde su borrador.
+- **Código**: `agent_actions.py` (guardar y descartar), `access_tokens.py` (tokens), `routes_agents.py` (pantalla), `agent_queries.py` (consultas y reglas de
   privacidad), `mcp_server.py` (protocolo, autenticación y límite de 60 peticiones por minuto y token).
 - **Privacidad**: no se usan el perfil ni «Qué busco»; el agente solo filtra con lo que él envía. Lo único personal que
   influye es que no salen los pisos y ayudas que la persona ha descartado.

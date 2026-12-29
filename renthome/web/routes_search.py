@@ -7,7 +7,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from . import criteria as criteria_lib
 from . import forms, matching, whatsapp
@@ -162,18 +162,22 @@ def favourites(request: Request, user: User = Depends(require_user), db: Session
     from .routes_ai import read_fit_reason  # import tardío: routes_ai depende de este módulo en plantillas
     matches = matching.find(db, user.preference, user.id, only_saved=True,
                             read_reason=lambda state: read_fit_reason(settings, state))
-    hidden = db.scalar(select(func.count()).select_from(UserListing).where(
-        UserListing.user_id == user.id, UserListing.state == "hidden"))
+    hidden = db.execute(select(UserListing, Listing).join(Listing, Listing.id == UserListing.listing_id)
+                        .options(joinedload(Listing.agency)).where(
+        UserListing.user_id == user.id, UserListing.state == "hidden").order_by(UserListing.created_at.desc())).all()
     from .routes_towns import saved_rows  # import tardío: routes_towns usa safe_next de este módulo
     towns = saved_rows(db, user)
-    return render(request, "favourites.html", user=user, matches=matches, hidden_count=hidden or 0, back="/favoritos",
+    return render(request, "favourites.html", user=user, matches=matches, hidden=hidden, back="/favoritos",
                   towns=towns, saved_towns={r.town.code for r in towns})
 
 
 @router.post("/favoritos/restaurar-descartados", dependencies=[Depends(verify_csrf)])
 def restore_hidden(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     for state in db.scalars(select(UserListing).where(UserListing.user_id == user.id, UserListing.state == "hidden")):
-        db.delete(state)
+        if state.has_work:      # borrarlo perdería el borrador o la fecha de contacto
+            state.state = "saved"
+        else:
+            db.delete(state)
     flash(request, "Los anuncios descartados vuelven a aparecer en tus búsquedas.")
     return RedirectResponse("/favoritos", status_code=303)
 

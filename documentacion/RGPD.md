@@ -32,9 +32,11 @@ deja de ser un servicio privado entre conocidos, conviene que lo revise un profe
 - **IA local**: el modelo se ejecuta en el mismo servidor. Nunca recibe el número de documento.
   Se usa a petición del usuario.
 - **Agentes externos (`/mcp`)**: desactivados hasta que el usuario crea un token con su contraseña y acepta
-  expresamente la comunicación (queda en el registro con la versión de la política). Solo lectura, caducidad
+  expresamente la comunicación (queda en el registro con la versión de la política). Solo lectura salvo que el
+  usuario marque aparte el permiso para guardar y descartar pisos (30 cambios por hora como mucho), caducidad
   obligatoria, revocación inmediata, 60 peticiones por minuto y token guardado solo como hash. No exponen perfil, documentos,
-  borradores ni guardados. Se registra qué herramienta se usa, no lo que se busca. `RENTHOME_MCP_ENABLED=0` los
+  borradores ni la lista de guardados (con el permiso de marcar, probando un piso concreto se puede deducir si tenía
+  marca). Se registra qué herramienta se usa, no lo que se busca ni qué piso se marca. `RENTHOME_MCP_ENABLED=0` los
   apaga para todos.
 - **Trazabilidad**: registro de accesos y cambios sin contenido de los datos.
 - **Protecciones web**: CSRF en todos los formularios, cabeceras de seguridad y CSP estricta,

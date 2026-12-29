@@ -12,6 +12,8 @@ from .models import AccessToken, User, utcnow
 
 PREFIX = "rh_"                       # para reconocerlo si se filtra en un registro o un repositorio
 SCOPE_READ = "read"
+SCOPE_WRITE = "write"                # además de consultar, guardar y descartar pisos
+SCOPES = (SCOPE_READ, SCOPE_WRITE)
 MAX_PER_USER = 5
 MAX_LABEL = 40
 MAX_TOKEN_LENGTH = 200
@@ -26,13 +28,14 @@ class Access:
     user_id: int
     token_id: int
     label: str
+    can_write: bool = False
 
 
-def issue(user: User, label: str, days: int) -> tuple[AccessToken, str]:
+def issue(user: User, label: str, days: int, can_write: bool = False) -> tuple[AccessToken, str]:
     """(fila para guardar, token en claro). El token en claro solo se puede enseñar ahora."""
     plain = PREFIX + security.new_token()
-    row = AccessToken(user_id=user.id, token_hash=security.token_hash(plain), label=label, scope=SCOPE_READ,
-                      expires_at=utcnow() + dt.timedelta(days=days))
+    row = AccessToken(user_id=user.id, token_hash=security.token_hash(plain), label=label,
+                      scope=SCOPE_WRITE if can_write else SCOPE_READ, expires_at=utcnow() + dt.timedelta(days=days))
     return row, plain
 
 
@@ -42,11 +45,11 @@ def check(db: Session, plain: str) -> Access | None:
         return None
     row = db.scalar(select(AccessToken).where(AccessToken.token_hash == security.token_hash(plain)))
     now = utcnow()
-    if row is None or row.expires_at <= now or row.scope != SCOPE_READ:
+    if row is None or row.expires_at <= now or row.scope not in SCOPES:
         return None
     user = db.get(User, row.user_id)
     if user is None or not user.is_active:
         return None
     if row.last_used_at is None or now - row.last_used_at > LAST_USED_STEP:
         row.last_used_at = now
-    return Access(user_id=user.id, token_id=row.id, label=row.label)
+    return Access(user_id=user.id, token_id=row.id, label=row.label, can_write=row.scope == SCOPE_WRITE)
