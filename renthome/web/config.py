@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 MIN_SECRET_LENGTH = 32
-PRIVACY_VERSION = "2026-11-17b"
+PRIVACY_VERSION = "2026-12-29"
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_DOCUMENTS_PER_USER = 40
 # cuerpo máximo de una petición: subida de documentos / resto de formularios
@@ -28,6 +28,7 @@ class Settings:
     base_url: str = ""
     trust_cf_header: bool = True
     crawl_enabled: bool = True
+    mcp_enabled: bool = True          # acceso de agentes externos en /mcp
 
     @property
     def db_path(self) -> Path:
@@ -56,4 +57,5 @@ def load_settings() -> Settings:
         base_url=os.environ.get("RENTHOME_BASE_URL", "").rstrip("/"),
         trust_cf_header=os.environ.get("RENTHOME_TRUST_CF_HEADER", "1") != "0",
         crawl_enabled=os.environ.get("RENTHOME_CRAWL_ENABLED", "1") != "0",
+        mcp_enabled=os.environ.get("RENTHOME_MCP_ENABLED", "1") != "0",
     )

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, flashes, navlink, icon with context %}
+{% block title %}Agentes de IA{% endblock %}
+{% block content %}
+<header class="page-head"><p class="eyebrow">Cuenta</p><h1>Agentes de IA.</h1>
+  <p>Conecta Muse, Claude u otro agente para que consulte RentHome por ti. Solo puede consultar: no guarda, no envía y no cambia nada.</p></header>
+{{ flashes(error) }}
+{% if new_token %}
+<section class="panel accent agent-new" aria-labelledby="nuevo-token">
+  <h2 id="nuevo-token">Copia ahora el token de «{{ new_label }}»</h2>
+  <p>Por seguridad no se vuelve a mostrar. Si lo pierdes, quítalo y crea otro.</p>
+  <div class="field"><label for="token">Token</label>
+    <input id="token" class="agent-code" type="text" readonly value="{{ new_token }}" autocomplete="off" spellcheck="false"></div>
+  <p><strong>En Muse</strong>, pega este mensaje en el chat:</p>
+  <p class="agent-code agent-prompt">Crea un conector personalizado para el servidor MCP {{ mcp_url }} (transporte Streamable HTTP). Usa la cabecera Authorization: Bearer con un token que te daré cuando me lo pidas de forma segura.</p>
+  <p class="notice info">Escribe el token solo cuando Muse abra su petición segura de credenciales, nunca en el chat.</p>
+</section>
+{% endif %}
+<section class="form-section">
+  <header><h2>Conectados</h2><p>Quita el que ya no uses: deja de funcionar al momento.</p></header>
+  {% if user.access_tokens %}
+  <ul class="passkey-list">
+    {% for t in user.access_tokens %}
+    <li>
+      <span class="passkey-device"><span><strong>{{ t.label }}</strong>
+        <span class="small muted">{% if t.expires_at <= now %}Caducó el {{ t.expires_at|date }}{% else %}Caduca el {{ t.expires_at|date }}{% endif %}{% if t.last_used_at %} · último uso {{ t.last_used_at|datetime }}{% else %} · sin usar todavía{% endif %}</span></span></span>
+      <form method="post" action="/cuenta/agentes/{{ t.id }}/revocar">{{ csrf() }}
+        <button class="btn btn-ghost btn-small" type="submit" aria-label="Quitar {{ t.label }}">Quitar</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">Todavía no has conectado ninguno.</p>{% endif %}
+</section>
+<section class="form-section">
+  <header><h2>Conectar uno nuevo</h2><p>Dirección del servidor MCP: <span class="agent-code">{{ mcp_url }}</span></p></header>
+  <form class="fields" method="post" action="/cuenta/agentes">
+    {{ csrf() }}
+    <div class="field"><label for="label">Nombre</label>
+      <input id="label" name="label" type="text" maxlength="40" required placeholder="Muse"></div>
+    <div class="field"><label for="days">Caduca en</label>
+      <select id="days" name="days">{% for value, text in durations.items() %}<option value="{{ value }}"{% if value == default_duration %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+    <div class="field wide"><label for="agent-password">Tu contraseña, para confirmar que eres tú</label>
+      <input id="agent-password" name="password" type="password" autocomplete="current-password" required></div>
+    <div class="field wide"><label class="agent-consent"><input type="checkbox" name="consent" value="1" required>
+      <span>Acepto que el servicio que hay detrás de ese agente (en Muse, Meta) reciba lo que le pida buscar y los resultados. No recibe mi perfil ni mis documentos. <a href="/privacidad">Más información</a></span></label></div>
+    <div class="field wide"><div><button class="btn" type="submit">Crear token</button></div></div>
+  </form>
+</section>
+{% endblock %}

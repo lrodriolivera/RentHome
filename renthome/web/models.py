@@ -43,6 +43,7 @@ class User(Base):
     listing_states: Mapped[list["UserListing"]] = relationship(cascade="all, delete-orphan")
     saved_towns: Mapped[list["UserTown"]] = relationship(cascade="all, delete-orphan", order_by="UserTown.created_at")
     passkeys: Mapped[list["Passkey"]] = relationship(cascade="all, delete-orphan", order_by="Passkey.created_at")
+    access_tokens: Mapped[list["AccessToken"]] = relationship(cascade="all, delete-orphan", order_by="AccessToken.created_at")
 
     @property
     def is_admin(self) -> bool:
@@ -60,6 +61,20 @@ class Passkey(Base):
     sign_count: Mapped[int] = mapped_column(Integer, default=0)
     label: Mapped[str] = mapped_column(String(60), default="")
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+    last_used_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class AccessToken(Base):
+    """Token personal con el que un agente externo (Muse, Claude…) consulta RentHome por MCP. Solo lectura."""
+    __tablename__ = "access_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)     # el token en claro no se guarda
+    label: Mapped[str] = mapped_column(String(40))
+    scope: Mapped[str] = mapped_column(String(10), default="read")       # único permiso que existe hoy
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime)
     last_used_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
 
 

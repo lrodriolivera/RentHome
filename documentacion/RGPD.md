@@ -13,9 +13,9 @@ deja de ser un servicio privado entre conocidos, conviene que lo revise un profe
 | **Interesados** | Usuarios invitados (inquilinos potenciales) |
 | **Categorías de datos** | Identificativos y de contacto; número de documento (cifrado); situación laboral e ingresos; composición del hogar; preferencias de vivienda; documentos aportados (cifrados); borradores de mensaje (cifrados); registro de accesos (fecha, acción, IP) |
 | **Categorías especiales** | No se solicitan. Se advierte al usuario de que no las incluya en campos libres |
-| **Destinatarios** | Ninguno. RentHome no envía datos a las inmobiliarias |
+| **Destinatarios** | Ninguno por defecto. RentHome no envía datos a las inmobiliarias. Si el usuario conecta un agente de IA externo (p. ej. Muse, de Meta), ese proveedor recibe sus consultas y los resultados, por decisión y a petición del usuario |
 | **Encargados** | Cloudflare, Inc. (túnel y protección del tráfico). Proveedor SMTP si se activan los avisos por email |
-| **Transferencias internacionales** | Cloudflare: Marco de Privacidad de Datos UE-EE. UU. y cláusulas contractuales tipo |
+| **Transferencias internacionales** | Cloudflare: Marco de Privacidad de Datos UE-EE. UU. y cláusulas contractuales tipo. Agentes externos: según el proveedor que elija el usuario, posible salida del EEE; se le informa antes de conectarlo |
 | **Plazo de conservación** | Mientras la cuenta esté activa. Cuentas sin acceso en 12 meses: borrado automático. Registro de actividad: 12 meses |
 | **Decisiones automatizadas** | No. La IA solo orienta (puntuación de encaje, borradores) y nunca decide ni contacta con terceros |
 
@@ -31,6 +31,11 @@ deja de ser un servicio privado entre conocidos, conviene que lo revise un profe
   compartidos y no contienen datos personales de los usuarios.
 - **IA local**: el modelo se ejecuta en el mismo servidor. Nunca recibe el número de documento.
   Se usa a petición del usuario.
+- **Agentes externos (`/mcp`)**: desactivados hasta que el usuario crea un token con su contraseña y acepta
+  expresamente la comunicación (queda en el registro con la versión de la política). Solo lectura, caducidad
+  obligatoria, revocación inmediata, 60 peticiones por minuto y token guardado solo como hash. No exponen perfil, documentos,
+  borradores ni guardados. Se registra qué herramienta se usa, no lo que se busca. `RENTHOME_MCP_ENABLED=0` los
+  apaga para todos.
 - **Trazabilidad**: registro de accesos y cambios sin contenido de los datos.
 - **Protecciones web**: CSRF en todos los formularios, cabeceras de seguridad y CSP estricta,
   límite de tamaño de peticiones, validación del tipo real de los archivos.
@@ -64,6 +69,8 @@ Plazo de respuesta: un mes.
 - [ ] Guardar una copia de `RENTHOME_SECRET_KEY` en un gestor de contraseñas.
 - [ ] Copias de seguridad de `data-web/` (la base de datos y `uploads/` van juntas; sin la clave no sirven).
 - [ ] Si se activan avisos por email: usar un proveedor con contrato de encargado del tratamiento.
+- [ ] Revisar con un profesional el papel de los proveedores de agentes externos (destinatario o encargado) y la
+      base de la transferencia si se abre el servicio a más gente.
 - [ ] Revisar este documento si cambia la finalidad o se abre el servicio a más gente.
 
 ## 6. Sobre el rastreo de las webs de inmobiliarias

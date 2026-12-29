@@ -21,9 +21,11 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import (
     agencies,
     geo,
+    mcp_server,
     programs,
     routes_admin,
     routes_agencies,
+    routes_agents,
     routes_ai,
     routes_area,
     routes_auth,
@@ -162,6 +164,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await asyncio.to_thread(run_purge)
             await asyncio.sleep(PURGE_INTERVAL_SECONDS)
 
+    mcp = mcp_server.build(session_factory) if settings.mcp_enabled else None
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         task = asyncio.create_task(purge_loop())
@@ -170,7 +174,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.area_runner.resume()
             town_report.resume(app.state.area_runner)
             app.state.area_runner.start_scanner()
-        yield
+        if mcp is None:
+            yield
+        else:
+            async with mcp.run():
+                yield
         worker.stop()
         app.state.area_runner.stop()
         task.cancel()
@@ -226,8 +234,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers.update({**SECURITY_HEADERS, "Cache-Control": "no-store"})
         return response
 
+    if mcp is not None:
+        app.router.routes.append(mcp.route())
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
-    for module in (routes_home, routes_auth, routes_passkeys, routes_profile, routes_documents, routes_privacy, routes_search, routes_area,
+    for module in (routes_home, routes_auth, routes_passkeys, routes_agents, routes_profile, routes_documents, routes_privacy, routes_search, routes_area,
                    routes_ai, routes_admin, routes_agencies, routes_towns, routes_rural, routes_near, routes_pwa):
         app.include_router(module.router)
     app.include_router(routes_agencies.candidates_router)

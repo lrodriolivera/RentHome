@@ -138,8 +138,9 @@ async def change_password(request: Request, user: User = Depends(require_user), 
         return render(request, "account.html", user=user, status_code=400, error=error)
     user.password_hash = security.hash_password(new)
     user.session_version = new_session_version()  # cierra las demás sesiones abiertas
+    user.access_tokens.clear()                      # y corta los agentes: pudo conectarlos quien sabía la anterior
     audit(db, request, user.id, "contrasena_cambiada")
     db.flush()
     start_session(request, user)
-    flash(request, "Contraseña cambiada. Se han cerrado tus otras sesiones.")
+    flash(request, "Contraseña cambiada. Se han cerrado tus otras sesiones y se han quitado los agentes de IA conectados.")
     return RedirectResponse("/cuenta", status_code=303)

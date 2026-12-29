@@ -82,6 +82,7 @@ def toggle_active(user_id: int, request: Request, admin: User = Depends(require_
     target = other_user(db, admin, user_id)
     target.is_active = not target.is_active
     target.session_version = new_session_version()
+    target.access_tokens.clear()     # al reactivar la cuenta no deben revivir los agentes antiguos
     audit(db, request, admin.id, "usuario_activado" if target.is_active else "usuario_desactivado", target.email)
     flash(request, f"Cuenta de {target.email} {'activada' if target.is_active else 'desactivada'}.")
     return RedirectResponse("/admin/usuarios", status_code=303)

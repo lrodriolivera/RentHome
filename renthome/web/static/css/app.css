@@ -576,6 +576,13 @@ section[id] { scroll-margin-top: 5rem; }
 .passkey-device { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
 .passkey-device > span { display: flex; flex-direction: column; }
 
+/* Agentes de IA: token, dirección y mensaje para copiar */
+.agent-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.agent-prompt { padding: 0.85rem 1rem; border-radius: var(--radius-sm); background: var(--surface); user-select: all; }
+.agent-new { margin-bottom: 2rem; }
+.field label.agent-consent { display: flex; align-items: flex-start; gap: 0.75rem; font-weight: 450; }
+.agent-consent input { flex: none; width: 1.25rem; height: 1.25rem; margin-top: 0.15rem; }
+
 /* Municipios guardados: cada fila lleva sus acciones a la derecha */
 .town-list li { display: flex; align-items: center; }
 .town-list li > .town-row { flex: 1; min-width: 0; }

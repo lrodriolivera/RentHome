@@ -16,3 +16,4 @@ itsdangerous>=2.2
 tzdata>=2024.1
 pypdf>=4.0
 webauthn>=2.2
+mcp>=2.4,<3

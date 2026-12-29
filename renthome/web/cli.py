@@ -43,6 +43,7 @@ def create_admin(email: str, name: str, password: str) -> str:
         user.is_active = True
         user.password_hash = security.hash_password(password)
         user.session_version = (user.session_version or 0) + 1
+        user.access_tokens.clear()
         db.commit()
     return result
 

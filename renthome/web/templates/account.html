@@ -31,7 +31,11 @@
   </div>
 </section>
 <section class="form-section">
-  <header><h2>Cambiar contraseña</h2><p>Al cambiarla se cierran tus sesiones en otros dispositivos.</p></header>
+  <header><h2>Agentes de IA</h2><p>Deja que un agente como Muse consulte pisos, municipios y ayudas por ti. No ve tu perfil ni tus documentos.</p></header>
+  <div><a class="btn btn-ghost" href="/cuenta/agentes">Conectar o quitar agentes</a></div>
+</section>
+<section class="form-section">
+  <header><h2>Cambiar contraseña</h2><p>Al cambiarla se cierran tus sesiones en otros dispositivos y se quitan los agentes de IA conectados.</p></header>
   <form class="fields" method="post" action="/cuenta/contrasena">
     {{ csrf() }}
     <div class="field wide"><label for="current">Contraseña actual</label>

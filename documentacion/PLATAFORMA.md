@@ -86,6 +86,32 @@ En **Cuenta → Entrar con huella o rostro** cada usuario activa el lector biom�
 - La contraseña nunca se desactiva: es la vía de recuperación si se pierde o cambia el móvil.
 - Los intentos fallidos cuentan para el mismo bloqueo de 15 minutos que el acceso con contraseña.
 
+### Agentes de IA externos (MCP)
+
+`/mcp` es un servidor MCP (SDK oficial de Python, Streamable HTTP sin sesiones, respuestas JSON) para que Muse, Muse Code,
+Claude u otro agente consulte RentHome. Va en el mismo proceso que la web, así que no abre la base desde fuera.
+
+| Herramienta | Qué devuelve |
+|---|---|
+| `buscar_pisos`, `ver_piso`, `pisos_cerca` | Pisos visibles, con enlace al anuncio original |
+| `buscar_municipios`, `ver_municipio` | Población, 4G, 5G y fibra, pisos y ayudas |
+| `buscar_ayudas` | Viviendas municipales, ayudas, ventajas fiscales y programas de acogida |
+
+- **Acceso**: cada usuario crea su token en **Cuenta → Agentes de IA** (contraseña, consentimiento y caducidad de 30 días,
+  3 meses o 1 año; 5 como mucho). Se envía en `Authorization: Bearer`. No hay OAuth.
+  Cambiar la contraseña o desactivar la cuenta borra todos sus tokens.
+- **Código**: `access_tokens.py` (tokens), `routes_agents.py` (pantalla), `agent_queries.py` (consultas y reglas de
+  privacidad), `mcp_server.py` (protocolo, autenticación y límite de 60 peticiones por minuto y token).
+- **Privacidad**: no se usan el perfil ni «Qué busco»; el agente solo filtra con lo que él envía. Lo único personal que
+  influye es que no salen los pisos y ayudas que la persona ha descartado.
+  Los teléfonos y correos escritos dentro de los anuncios se sustituyen por «[teléfono]» y «[correo]».
+- **Muse (app)**: no tiene formulario para añadir un MCP. Se le pide en el chat que cree un conector con la dirección; la
+  pantalla da el mensaje ya escrito. El token, solo en su petición segura de credenciales.
+- **Muse Code**: en su archivo de ajustes, `mcp_servers`:
+  `{"renthome": {"transport": "streamable_http", "url": "https://…/mcp", "headers": {"Authorization": "Bearer ${RENTHOME_TOKEN}"}}}`
+- **Claude Code**: `claude mcp add --transport http renthome https://…/mcp --header "Authorization: Bearer $RENTHOME_TOKEN"`
+- **Apagarlo**: `RENTHOME_MCP_ENABLED=0` en `.env.plataforma` y recrear el contenedor.
+
 ## España rural
 
 | Pantalla | Qué ofrece |
